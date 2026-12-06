@@ -42,6 +42,7 @@ public class SkipAdsService extends AccessibilityService {
     private final Runnable mLabelTick = this::checkLabels;
     private String mLabelPackage = "";
     private boolean mMuted;
+    private FadeOverlay mFade;
     private long mLastSwipe;
     private int mSwipeSeen;
 
@@ -100,12 +101,14 @@ public class SkipAdsService extends AccessibilityService {
         if (rule == null || root == null
                 || !mLabelPackage.contentEquals(String.valueOf(root.getPackageName()))) {
             setMuted(false);
+            mFade.hide();
             return;
         }
         boolean active = false;
         boolean mute = false;
         boolean swipe = false;
         boolean scroll = false;
+        boolean fade = false;
         for (CustomRule custom : rule.getCustomRules().values()) {
             String action = custom.getAction();
             if (!isLabelAction(action)) {
@@ -118,6 +121,10 @@ public class SkipAdsService extends AccessibilityService {
             }
             if (Rule.ACTION_MUTE.equals(action)) {
                 mute = true;
+                continue;
+            }
+            if (Rule.ACTION_FADE.equals(action)) {
+                fade = true;
                 continue;
             }
             boolean fullScreen = isFullScreenAd(root, keyword);
@@ -134,15 +141,19 @@ public class SkipAdsService extends AccessibilityService {
         if (mSwipeSeen >= 1 && now - mLastSwipe >= (swipe ? 450 : 250)) {
             mLastSwipe = now;
             mSwipeSeen = 0;
+            if (fade) {
+                mFade.show();
+            }
             swipeUp(root, swipe ? 0.2f : 0.35f);
         }
+        mFade.tick(swipe || scroll);
         if (active) {
             mHandler.postDelayed(mLabelTick, 20);
         }
     }
 
     private static boolean isLabelAction(String action) {
-        return Rule.ACTION_COVER.equals(action) || Rule.ACTION_MUTE.equals(action)
+        return Rule.ACTION_COVER.equals(action) || Rule.ACTION_FADE.equals(action) || Rule.ACTION_MUTE.equals(action)
                 || Rule.ACTION_SWIPE.equals(action) || Rule.ACTION_SCROLL.equals(action);
     }
 
@@ -276,6 +287,7 @@ public class SkipAdsService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        mFade = new FadeOverlay(this);
         mRuleReceiver = new RuleBroadcastReceiver();
         IntentFilter filter = new IntentFilter(Constants.ACTION_RULE_UPDATE);
         ContextCompat.registerReceiver(
@@ -286,6 +298,9 @@ public class SkipAdsService extends AccessibilityService {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if (mFade != null) {
+            mFade.hide();
+        }
         mHandler.removeCallbacks(mRetry);
         mHandler.removeCallbacks(mLabelTick);
         setMuted(false);
