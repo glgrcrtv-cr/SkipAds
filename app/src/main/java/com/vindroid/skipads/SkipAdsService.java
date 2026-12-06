@@ -131,13 +131,13 @@ public class SkipAdsService extends AccessibilityService {
         setMuted(mute);
         mSwipeSeen = swipe || scroll ? mSwipeSeen + 1 : 0;
         long now = SystemClock.uptimeMillis();
-        if (mSwipeSeen >= 2 && now - mLastSwipe >= (swipe ? 2500 : 1200)) {
+        if (mSwipeSeen >= 1 && now - mLastSwipe >= (swipe ? 900 : 500)) {
             mLastSwipe = now;
             mSwipeSeen = 0;
             swipeUp(root, swipe ? 0.2f : 0.35f);
         }
         if (active) {
-            mHandler.postDelayed(mLabelTick, 250);
+            mHandler.postDelayed(mLabelTick, 80);
         }
     }
 
@@ -173,7 +173,7 @@ public class SkipAdsService extends AccessibilityService {
         path.moveTo(screen.centerX(), screen.height() * 0.7f);
         path.lineTo(screen.centerX(), screen.height() * end);
         GestureDescription.Builder builder = new GestureDescription.Builder();
-        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, 250));
+        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, 70));
         boolean sent = dispatchGesture(builder.build(), null, null);
         Log.i(TAG, "swipe: " + sent);
     }
