@@ -45,7 +45,8 @@ class FadeOverlay {
         } catch (RuntimeException e) {
             return;
         }
-        view.animate().alpha(1f).setDuration(50).start();
+        view.animate().alpha(1f).setDuration(Constants.SYNC_MS).start();
+        view.postDelayed(this::hide, Constants.HOLD_MS);
         mView = view;
         mShownAt = SystemClock.uptimeMillis();
     }

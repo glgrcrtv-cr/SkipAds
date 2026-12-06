@@ -184,7 +184,7 @@ public class SkipAdsService extends AccessibilityService {
         path.moveTo(screen.centerX(), screen.height() * 0.7f);
         path.lineTo(screen.centerX(), screen.height() * end);
         GestureDescription.Builder builder = new GestureDescription.Builder();
-        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, 25));
+        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, Constants.SYNC_MS));
         boolean sent = dispatchGesture(builder.build(), null, null);
         Log.i(TAG, "swipe: " + sent);
     }
