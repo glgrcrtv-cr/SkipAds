@@ -11,7 +11,7 @@ android {
         minSdk 29
         targetSdk 36
         versionCode 100020000
-        versionName "1.0.3.1-dns-url"
+        versionName "1.0.3.2-peek"
     }
 
     buildTypes {

@@ -43,6 +43,7 @@ public class SkipAdsService extends AccessibilityService {
     private String mLabelPackage = "";
     private boolean mMuted;
     private FadeOverlay mFade;
+    private long mLastPeek;
     private long mLastSwipe;
     private int mSwipeSeen;
 
@@ -117,6 +118,14 @@ public class SkipAdsService extends AccessibilityService {
             active = true;
             String keyword = custom.getKeyword();
             if (!LabelFinder.isVisible(root, keyword)) {
+                long t = SystemClock.uptimeMillis();
+                if (t - mLastPeek > 300) {
+                    String hidden = LabelFinder.hidden(root, keyword);
+                    if (hidden != null) {
+                        mLastPeek = t;
+                        Log.i(TAG, "peek: label not visible yet, bounds " + hidden);
+                    }
+                }
                 continue;
             }
             if (Rule.ACTION_MUTE.equals(action)) {
