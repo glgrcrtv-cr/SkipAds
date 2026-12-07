@@ -39,7 +39,7 @@ class FadeOverlay {
         }
         View view = new View(mService);
         view.setBackgroundColor(Color.argb(235, 0, 0, 0));
-        view.setAlpha(0f);
+        view.setAlpha(Constants.START_ALPHA);
         try {
             mWindows.addView(view, params);
         } catch (RuntimeException e) {
@@ -63,7 +63,8 @@ class FadeOverlay {
             return;
         }
         mView = null;
-        view.animate().alpha(0f).setDuration(140).withEndAction(() -> {
+        view.animate().alpha(0f).setDuration(Constants.OUT_MS)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(() -> {
             try {
                 mWindows.removeView(view);
             } catch (RuntimeException ignored) {
