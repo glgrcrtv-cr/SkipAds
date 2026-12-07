@@ -17,11 +17,20 @@ public class CustomRule {
     private final String mKeyword;
     private final String mClassName;
     private final String mAction;
+    private org.json.JSONObject mParams;
 
     public CustomRule(String keyword, String className, String action) {
         mKeyword = TextUtils.isEmpty(keyword) ? Rule.DEFAULT_KEYWORD : keyword;
         mClassName = TextUtils.isEmpty(className) ? Rule.DEFAULT_CLASS : className;
         mAction = TextUtils.isEmpty(action) ? Rule.DEFAULT_ACTION : action;
+    }
+
+    void setParams(org.json.JSONObject params) {
+        mParams = params;
+    }
+
+    int param(String name, int fallback) {
+        return mParams == null ? fallback : mParams.optInt(name, fallback);
     }
 
     public String getId() {

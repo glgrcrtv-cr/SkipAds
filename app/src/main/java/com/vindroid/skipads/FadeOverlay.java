@@ -14,13 +14,14 @@ class FadeOverlay {
     private final WindowManager mWindows;
     private View mView;
     private long mShownAt;
+    private int mOutMs = 120;
 
     FadeOverlay(AccessibilityService service) {
         mService = service;
         mWindows = service.getSystemService(WindowManager.class);
     }
 
-    void show() {
+    void show(int alpha, int holdMs, int outMs) {
         if (mView != null) {
             return;
         }
@@ -38,15 +39,16 @@ class FadeOverlay {
             params.setBlurBehindRadius(60);
         }
         View view = new View(mService);
-        view.setBackgroundColor(Color.argb(235, 0, 0, 0));
-        view.setAlpha(Constants.START_ALPHA);
+        view.setBackgroundColor(Color.argb(Math.max(0, Math.min(255, alpha)), 0, 0, 0));
+        view.setAlpha(0f);
         try {
             mWindows.addView(view, params);
         } catch (RuntimeException e) {
             return;
         }
         view.animate().alpha(1f).setDuration(Constants.SYNC_MS).start();
-        view.postDelayed(this::hide, Constants.HOLD_MS);
+        mOutMs = outMs;
+        view.postDelayed(this::hide, holdMs);
         mView = view;
         mShownAt = SystemClock.uptimeMillis();
     }
@@ -63,7 +65,7 @@ class FadeOverlay {
             return;
         }
         mView = null;
-        view.animate().alpha(0f).setDuration(Constants.OUT_MS)
+        view.animate().alpha(0f).setDuration(mOutMs)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(() -> {
             try {
                 mWindows.removeView(view);

@@ -57,6 +57,7 @@ public class Rule {
                     cls = rule.optString(CustomRule.KEY_CLASS, DEFAULT_CLASS).toLowerCase();
                     action = rule.optString(CustomRule.KEY_ACTION, ACTION_CLICK).toLowerCase();
                     CustomRule customRule = new CustomRule(key, cls, action);
+                    customRule.setParams(rule);
                     mCustomRules.put(customRule.getId(), customRule);
                     if (!mClasses.contains(cls)) {
                         mClasses.add(cls);

@@ -110,6 +110,7 @@ public class SkipAdsService extends AccessibilityService {
         boolean swipe = false;
         boolean scroll = false;
         boolean fade = false;
+        CustomRule fadeRule = null;
         for (CustomRule custom : rule.getCustomRules().values()) {
             String action = custom.getAction();
             if (!isLabelAction(action)) {
@@ -134,6 +135,7 @@ public class SkipAdsService extends AccessibilityService {
             }
             if (Rule.ACTION_FADE.equals(action)) {
                 fade = true;
+                fadeRule = custom;
                 continue;
             }
             boolean fullScreen = isFullScreenAd(root, keyword);
@@ -151,7 +153,8 @@ public class SkipAdsService extends AccessibilityService {
             mLastSwipe = now;
             mSwipeSeen = 0;
             if (fade) {
-                mFade.show();
+                mFade.show(fadeRule.param("alpha", 150), fadeRule.param("hold", 160),
+                        fadeRule.param("out", 120));
             }
             swipeUp(root, swipe ? 0.2f : 0.35f);
         }

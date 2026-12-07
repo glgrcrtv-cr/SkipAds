@@ -11,7 +11,7 @@ android {
         minSdk 29
         targetSdk 36
         versionCode 100020000
-        versionName "1.0.3.3-suave"
+        versionName "1.0.3.4-ajustable"
     }
 
     buildTypes {
