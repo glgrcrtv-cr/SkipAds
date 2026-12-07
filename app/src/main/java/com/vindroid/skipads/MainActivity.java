@@ -37,6 +37,25 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             pick.setType("*/*");
             startActivityForResult(pick, 12303);
         });
+        final android.widget.EditText urlEdit = findViewById(R.id.edit_dns_url);
+        final android.content.SharedPreferences prefs = getSharedPreferences("dns", MODE_PRIVATE);
+        urlEdit.setText(prefs.getString("url", ""));
+        findViewById(R.id.btn_dns_url).setOnClickListener(v -> {
+            final String address = urlEdit.getText().toString().trim();
+            toast("Descargando...");
+            new Thread(() -> {
+                String msg;
+                try {
+                    int count = DnsList.importFromUrl(getApplicationContext(), address);
+                    prefs.edit().putString("url", address).apply();
+                    msg = "Dominios cargados: " + count;
+                } catch (Exception e) {
+                    msg = "Error: " + e.getMessage();
+                }
+                final String result = msg;
+                runOnUiThread(() -> toast(result));
+            }).start();
+        });
         findViewById(R.id.btn_dns).setOnClickListener(v -> {
             if (DnsFilterService.sRunning) {
                 startService(new Intent(this, DnsFilterService.class)

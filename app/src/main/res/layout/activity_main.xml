@@ -31,6 +31,20 @@
         android:layout_height="wrap_content"
         android:text="Cargar lista DNS" />
 
+    <EditText
+        android:id="@+id/edit_dns_url"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="https://raw.githubusercontent.com/usuario/repo/main/lista.txt"
+        android:importantForAutofill="no"
+        android:inputType="textUri" />
+
+    <Button
+        android:id="@+id/btn_dns_url"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Descargar lista desde URL" />
+
     <Button
         android:id="@+id/btn_dns"
         android:layout_width="match_parent"
