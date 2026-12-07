@@ -25,6 +25,18 @@
         android:layout_height="wrap_content"
         android:text="Activar con Shizuku" />
 
+    <Button
+        android:id="@+id/btn_dns_list"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Cargar lista DNS" />
+
+    <Button
+        android:id="@+id/btn_dns"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Activar / desactivar filtro DNS" />
+
     <TextView
         android:id="@+id/text_config_path"
         android:layout_width="wrap_content"

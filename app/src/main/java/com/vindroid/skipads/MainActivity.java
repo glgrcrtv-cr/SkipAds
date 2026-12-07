@@ -31,6 +31,26 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mConfigBtn = findViewById(R.id.btn_config);
 
         mPermissionBtn.setOnClickListener(this);
+        findViewById(R.id.btn_dns_list).setOnClickListener(v -> {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            pick.setType("*/*");
+            startActivityForResult(pick, 12303);
+        });
+        findViewById(R.id.btn_dns).setOnClickListener(v -> {
+            if (DnsFilterService.sRunning) {
+                startService(new Intent(this, DnsFilterService.class)
+                        .setAction(DnsFilterService.ACTION_STOP));
+                toast("Filtro DNS desactivado");
+                return;
+            }
+            Intent prepare = android.net.VpnService.prepare(this);
+            if (prepare != null) {
+                startActivityForResult(prepare, 12302);
+            } else {
+                startDns();
+            }
+        });
         findViewById(R.id.btn_shizuku).setOnClickListener(v -> new Thread(() -> {
             String result = ShizukuHelper.enable(getApplicationContext());
             runOnUiThread(() -> android.widget.Toast.makeText(
@@ -39,6 +59,15 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mConfigBtn.setOnClickListener(this);
 
         mConfigDataTextView.setText(RuleSettings.getInstance(this).getRuleData());
+    }
+
+    private void toast(String text) {
+        android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    private void startDns() {
+        startService(new Intent(this, DnsFilterService.class));
+        toast("Filtro DNS activado");
     }
 
     @Override
@@ -63,6 +92,22 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 12302) {
+            if (resultCode == RESULT_OK) {
+                startDns();
+            }
+            return;
+        }
+        if (requestCode == 12303) {
+            if (data != null && data.getData() != null) {
+                try {
+                    toast("Dominios cargados: " + DnsList.importFrom(this, data.getData()));
+                } catch (Exception e) {
+                    toast("Error: " + e.getMessage());
+                }
+            }
+            return;
+        }
         if (requestCode == 12301) {
             if (data != null) {
                 Uri uri = data.getData();
