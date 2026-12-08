@@ -29,6 +29,27 @@ public class CustomRule {
         mParams = params;
     }
 
+    String text(String name, String fallback) {
+        return mParams == null ? fallback : mParams.optString(name, fallback);
+    }
+
+    boolean flag(String name) {
+        return mParams != null && mParams.optBoolean(name, false);
+    }
+
+    boolean isAdvanced() {
+        if (mParams == null) {
+            return false;
+        }
+        for (String key : new String[]{"match", "field", "node", "clickable", "unless",
+                "x_min", "x_max", "y_min", "y_max"}) {
+            if (mParams.has(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     int param(String name, int fallback) {
         return mParams == null ? fallback : mParams.optInt(name, fallback);
     }

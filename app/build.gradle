@@ -11,7 +11,7 @@ android {
         minSdk 29
         targetSdk 36
         versionCode 100020000
-        versionName "1.0.3.4-ajustable"
+        versionName "1.0.4.0-filtros"
     }
 
     buildTypes {

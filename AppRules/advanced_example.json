@@ -1,0 +1,9 @@
+[
+  {"package": "com.facebook.katana", "rule": "custom", "custom_rules": [
+    {"keyword": "Publicidad", "action": "swipe", "field": "desc", "y_min": 80},
+    {"keyword": "Publicidad|Patrocinado|Sponsored", "match": "regex", "action": "scroll"},
+    {"keyword": "Publicidad", "action": "mute", "unless": "Reel de"},
+    {"keyword": "Omitir", "match": "starts", "node": "Button", "clickable": true, "action": "click"},
+    {"keyword": "close_button", "field": "id", "match": "contains", "action": "click"}
+  ]}
+]

@@ -118,7 +118,8 @@ public class SkipAdsService extends AccessibilityService {
             }
             active = true;
             String keyword = custom.getKeyword();
-            if (!LabelFinder.isVisible(root, keyword)) {
+            AccessibilityNodeInfo hit = LabelFinder.find(root, custom, "exact");
+            if (hit == null) {
                 long t = SystemClock.uptimeMillis();
                 if (t - mLastPeek > 300) {
                     String hidden = LabelFinder.hidden(root, keyword);
@@ -138,7 +139,7 @@ public class SkipAdsService extends AccessibilityService {
                 fadeRule = custom;
                 continue;
             }
-            boolean fullScreen = isFullScreenAd(root, keyword);
+            boolean fullScreen = isFullScreenAd(hit, root);
             if (!Rule.ACTION_SCROLL.equals(action) && fullScreen) {
                 swipe = true;
             }
@@ -169,24 +170,12 @@ public class SkipAdsService extends AccessibilityService {
                 || Rule.ACTION_SWIPE.equals(action) || Rule.ACTION_SCROLL.equals(action);
     }
 
-    private boolean isFullScreenAd(AccessibilityNodeInfo root, String keyword) {
+    private boolean isFullScreenAd(AccessibilityNodeInfo hit, AccessibilityNodeInfo root) {
         Rect screen = new Rect();
         root.getBoundsInScreen(screen);
-        for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(keyword)) {
-            CharSequence desc = node.getContentDescription();
-            CharSequence text = node.getText();
-            if (!node.isVisibleToUser()
-                    || !(keyword.equalsIgnoreCase(String.valueOf(desc))
-                    || keyword.equalsIgnoreCase(String.valueOf(text)))) {
-                continue;
-            }
-            Rect label = new Rect();
-            node.getBoundsInScreen(label);
-            if (label.top > screen.height() * 0.85f) {
-                return true;
-            }
-        }
-        return false;
+        Rect label = new Rect();
+        hit.getBoundsInScreen(label);
+        return label.top > screen.height() * 0.85f;
     }
 
     private void swipeUp(AccessibilityNodeInfo root, float end) {
@@ -227,14 +216,30 @@ public class SkipAdsService extends AccessibilityService {
             if (!TextUtils.isEmpty(cls) && !mClass.equalsIgnoreCase(cls)) {
                 continue;
             }
-            boolean ok = Rule.DEFAULT_KEYWORD.equals(custom.getKeyword())
-                    ? tryDefaults(root, custom.getAction())
-                    : performAction(root, custom.getKeyword(), custom.getAction());
+            boolean ok;
+            if (custom.isAdvanced()) {
+                ok = performRule(root, custom);
+            } else {
+                ok = Rule.DEFAULT_KEYWORD.equals(custom.getKeyword())
+                        ? tryDefaults(root, custom.getAction())
+                        : performAction(root, custom.getKeyword(), custom.getAction());
+            }
             if (ok) {
                 return true;
             }
         }
         return false;
+    }
+
+    private boolean performRule(AccessibilityNodeInfo root, CustomRule custom) {
+        AccessibilityNodeInfo node = LabelFinder.find(root, custom, "contains");
+        if (node == null) {
+            return false;
+        }
+        if (Rule.ACTION_BACK.equals(custom.getAction())) {
+            return performGlobalAction(GLOBAL_ACTION_BACK);
+        }
+        return Rule.ACTION_CLICK.equals(custom.getAction()) && click(node);
     }
 
     private boolean tryDefaults(AccessibilityNodeInfo root, String action) {
