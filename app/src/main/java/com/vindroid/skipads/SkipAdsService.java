@@ -44,6 +44,11 @@ public class SkipAdsService extends AccessibilityService {
     private boolean mMuted;
     private FadeOverlay mFade;
     private long mLastPeek;
+    private boolean mLatched;
+    private boolean mGone;
+    private long mLatchedAt;
+    private long mLockUntil;
+    private int mJumps;
     private long mLastSwipe;
     private int mSwipeSeen;
 
@@ -103,6 +108,7 @@ public class SkipAdsService extends AccessibilityService {
                 || !mLabelPackage.contentEquals(String.valueOf(root.getPackageName()))) {
             setMuted(false);
             mFade.hide();
+            mLatched = false;
             return;
         }
         boolean active = false;
@@ -111,6 +117,7 @@ public class SkipAdsService extends AccessibilityService {
         boolean scroll = false;
         boolean fade = false;
         CustomRule fadeRule = null;
+        CustomRule trigger = null;
         for (CustomRule custom : rule.getCustomRules().values()) {
             String action = custom.getAction();
             if (!isLabelAction(action)) {
@@ -142,17 +149,34 @@ public class SkipAdsService extends AccessibilityService {
             boolean fullScreen = isFullScreenAd(hit, root);
             if (!Rule.ACTION_SCROLL.equals(action) && fullScreen) {
                 swipe = true;
+                trigger = custom;
             }
             if (!Rule.ACTION_SWIPE.equals(action) && !fullScreen) {
                 scroll = true;
+                trigger = custom;
             }
         }
         setMuted(mute);
-        mSwipeSeen = swipe || scroll ? mSwipeSeen + 1 : 0;
+        boolean seen = swipe || scroll;
         long now = SystemClock.uptimeMillis();
-        if (mSwipeSeen >= 1 && now - mLastSwipe >= (swipe ? 450 : 250)) {
+        if (mLatched) {
+            if (!seen) {
+                mGone = true;
+            }
+            long retry = trigger != null ? trigger.param("retry", 1600) : 1600;
+            if (now >= mLockUntil && (mGone || now - mLatchedAt >= retry)) {
+                mLatched = false;
+            }
+        }
+        mSwipeSeen = !mLatched && seen ? mSwipeSeen + 1 : 0;
+        if (mSwipeSeen >= 1 && now - mLastSwipe >= 250) {
             mLastSwipe = now;
             mSwipeSeen = 0;
+            mLatched = true;
+            mGone = false;
+            mLatchedAt = now;
+            mLockUntil = now + (trigger != null ? trigger.param("lock", 700) : 700);
+            Log.i(TAG, "jump #" + (++mJumps));
             if (fade) {
                 mFade.show(fadeRule.param("alpha", 150), fadeRule.param("hold", 160),
                         fadeRule.param("out", 120));
