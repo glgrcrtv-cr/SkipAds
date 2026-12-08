@@ -31,6 +31,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mConfigBtn = findViewById(R.id.btn_config);
 
         mPermissionBtn.setOnClickListener(this);
+        findViewById(R.id.btn_timing_reset).setOnClickListener(v -> {
+            getSharedPreferences("timing", MODE_PRIVATE).edit().clear().apply();
+            sendBroadcast(new Intent(Constants.ACTION_TIMING_RESET).setPackage(getPackageName()));
+            showTiming();
+        });
         findViewById(R.id.btn_dns_list).setOnClickListener(v -> {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             pick.addCategory(Intent.CATEGORY_OPENABLE);
@@ -78,6 +83,16 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mConfigBtn.setOnClickListener(this);
 
         mConfigDataTextView.setText(RuleSettings.getInstance(this).getRuleData());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        showTiming();
+    }
+
+    private void showTiming() {
+        ((TextView) findViewById(R.id.text_timing)).setText(new TimingModel(this).summary());
     }
 
     private void toast(String text) {

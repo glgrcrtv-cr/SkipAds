@@ -2,6 +2,7 @@ package com.vindroid.skipads;
 
 public class Constants {
     public static final int SYNC_MS = 25;
+    public static final String ACTION_TIMING_RESET = "com.vindroid.skipads.TIMING_RESET";
     public static final int HOLD_MS = 250;
     public static final int OUT_MS = 260;
     public static final float START_ALPHA = 0.5f;

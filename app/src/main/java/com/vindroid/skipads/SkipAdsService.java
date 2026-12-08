@@ -49,6 +49,11 @@ public class SkipAdsService extends AccessibilityService {
     private long mLatchedAt;
     private long mLockUntil;
     private int mJumps;
+    private TimingModel mTiming;
+    private long mLastEventAt;
+    private boolean mMeasuring;
+    private boolean mAdaptive;
+    private int mRetryMs = 1600;
     private long mLastSwipe;
     private int mSwipeSeen;
 
@@ -61,6 +66,7 @@ public class SkipAdsService extends AccessibilityService {
         if (RuleSettings.getInstance(this).getRule(packageName) == null) {
             return;
         }
+        mLastEventAt = SystemClock.uptimeMillis();
         mLabelPackage = packageName;
         mHandler.removeCallbacks(mLabelTick);
         mHandler.post(mLabelTick);
@@ -160,11 +166,26 @@ public class SkipAdsService extends AccessibilityService {
         boolean seen = swipe || scroll;
         long now = SystemClock.uptimeMillis();
         if (mLatched) {
-            if (!seen) {
+            if (!seen && !mGone) {
                 mGone = true;
+                if (mAdaptive) {
+                    mTiming.addGone(now - mLatchedAt);
+                }
             }
-            long retry = trigger != null ? trigger.param("retry", 1600) : 1600;
-            if (now >= mLockUntil && (mGone || now - mLatchedAt >= retry)) {
+            if (mMeasuring) {
+                if (now - mLatchedAt > 3000) {
+                    mMeasuring = false;
+                } else if (now - mLastEventAt >= 120 && now - mLatchedAt > 120) {
+                    mMeasuring = false;
+                    if (mAdaptive) {
+                        mTiming.addSettle(mLastEventAt - mLatchedAt);
+                    }
+                }
+            }
+            if (now >= mLockUntil && (mGone || now - mLatchedAt >= mRetryMs)) {
+                if (!mGone && mAdaptive) {
+                    mTiming.failure();
+                }
                 mLatched = false;
             }
         }
@@ -175,11 +196,17 @@ public class SkipAdsService extends AccessibilityService {
             mLatched = true;
             mGone = false;
             mLatchedAt = now;
-            mLockUntil = now + (trigger != null ? trigger.param("lock", 700) : 700);
+            mAdaptive = trigger == null || trigger.param("adaptive", 1) != 0;
+            int baseLock = trigger != null ? trigger.param("lock", 700) : 700;
+            int baseRetry = trigger != null ? trigger.param("retry", 1600) : 1600;
+            mLockUntil = now + (mAdaptive ? mTiming.lock(baseLock) : baseLock);
+            mRetryMs = mAdaptive ? mTiming.retry(baseRetry) : baseRetry;
+            mMeasuring = true;
             Log.i(TAG, "jump #" + (++mJumps));
             if (fade) {
-                mFade.show(fadeRule.param("alpha", 150), fadeRule.param("hold", 160),
-                        fadeRule.param("out", 120));
+                int hold = fadeRule.param("hold", 160);
+                mFade.show(fadeRule.param("alpha", 150),
+                        mAdaptive ? mTiming.hold(hold) : hold, fadeRule.param("out", 120));
             }
             swipeUp(root, swipe ? 0.2f : 0.35f);
         }
@@ -209,7 +236,7 @@ public class SkipAdsService extends AccessibilityService {
         path.moveTo(screen.centerX(), screen.height() * 0.7f);
         path.lineTo(screen.centerX(), screen.height() * end);
         GestureDescription.Builder builder = new GestureDescription.Builder();
-        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, Constants.SYNC_MS));
+        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, mTiming.gestureMs()));
         boolean sent = dispatchGesture(builder.build(), null, null);
         Log.i(TAG, "swipe: " + sent);
     }
@@ -329,8 +356,10 @@ public class SkipAdsService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         mFade = new FadeOverlay(this);
+        mTiming = new TimingModel(this);
         mRuleReceiver = new RuleBroadcastReceiver();
         IntentFilter filter = new IntentFilter(Constants.ACTION_RULE_UPDATE);
+        filter.addAction(Constants.ACTION_TIMING_RESET);
         ContextCompat.registerReceiver(
                 this, mRuleReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
         updateServiceInfo();
@@ -365,6 +394,8 @@ public class SkipAdsService extends AccessibilityService {
         public void onReceive(Context context, Intent intent) {
             if (Constants.ACTION_RULE_UPDATE.equals(intent.getAction())) {
                 updateServiceInfo();
+            } else if (Constants.ACTION_TIMING_RESET.equals(intent.getAction())) {
+                mTiming.reset();
             }
         }
     }
