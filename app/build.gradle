@@ -11,7 +11,7 @@ android {
         minSdk 29
         targetSdk 36
         versionCode 100020000
-        versionName "1.0.5.0-adaptativo"
+        versionName "1.0.5.1-adaptativo"
     }
 
     buildTypes {

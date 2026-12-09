@@ -58,14 +58,15 @@ class TimingModel {
         return mGesture;
     }
 
+    private float effective() {
+        float a = mSettleN >= MIN_SAMPLES ? mSettle : 0;
+        float b = mGoneN >= MIN_SAMPLES ? mGone : 0;
+        return Math.max(a, b);
+    }
+
     synchronized int lock(int fallback) {
-        if (mSettleN >= MIN_SAMPLES) {
-            return clamp((int) (mSettle * 1.2f) + 60, 300, 1500);
-        }
-        if (mGoneN >= MIN_SAMPLES) {
-            return clamp((int) (mGone * 1.5f) + 100, 300, 1500);
-        }
-        return fallback;
+        float eff = effective();
+        return eff > 0 ? clamp((int) (eff * 1.15f) + 60, 300, 1500) : fallback;
     }
 
     synchronized int retry(int fallback) {
@@ -73,7 +74,8 @@ class TimingModel {
     }
 
     synchronized int hold(int fallback) {
-        return mSettleN >= MIN_SAMPLES ? clamp((int) mSettle, 100, 500) : fallback;
+        float eff = effective();
+        return eff > 0 ? clamp((int) eff, 100, 500) : fallback;
     }
 
     synchronized void reset() {
