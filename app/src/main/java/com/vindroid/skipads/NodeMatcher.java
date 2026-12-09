@@ -38,6 +38,20 @@ class NodeMatcher {
         if (rule.flag("clickable") && !node.isClickable()) {
             return false;
         }
+        String inside = rule.text("inside", "");
+        if (!inside.isEmpty()) {
+            String insideMode = rule.text("inside_match", "starts");
+            boolean found = false;
+            AccessibilityNodeInfo parent = node.getParent();
+            for (int i = 0; i < 14 && parent != null && !found; i++) {
+                found = test(parent.getContentDescription(), inside, insideMode)
+                        || test(parent.getText(), inside, insideMode);
+                parent = parent.getParent();
+            }
+            if (!found) {
+                return false;
+            }
+        }
         Rect r = new Rect();
         node.getBoundsInScreen(r);
         int cx = (r.centerX() - screen.left) * 100 / screen.width();
