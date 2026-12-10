@@ -157,6 +157,19 @@ variables aparte.
 
 **Modificadores** al final: `$action=hide|swipe|scroll|click|back|mute|fade`
 (por defecto `hide`), `$app=paquete`, y los experimentales abajo.
+Forma corta equivalente, al final del selector: `:click()`, `:back()`,
+`:hide()`, `:swipe()`… (`pkg##[text~=/^(Omitir|Skip)$/i]:click()`).
+
+**Cabecera ampliada.** `*##sel` = todas las apps gestionadas;
+`*,~com.x.app##sel` = todas menos esa (negación estilo uBO, por regla, no
+por paquete entero).
+
+**Atajo por id.** Si el selector es solo `[id=…]` exacto, se usa
+`findAccessibilityNodeInfosByViewId` (sin recorrer el árbol); el id corto
+se completa como `paquete:id/valor`.
+
+**Clic.** Si el nodo objetivo no es clicable, se sube al primer ancestro
+clicable (máx. 8 niveles).
 
 **Excepción** `X#@#sel`: elimina la regla cosmética idéntica de esa app.
 
@@ -201,6 +214,10 @@ del paquete en primer plano. Recorrido del árbol limitado (profundidad 40,
 **Informe honesto.** Las reglas web traducidas cuentan aparte en el
 resumen ("web: puede no tener efecto en la app nativa"), porque las apps
 nativas casi nunca exponen enlaces.
+
+**Origen.** Sintaxis `:click()`, `*`, `~paquete` y el atajo por id vienen
+del borrador `SkipAds.md` aportado por el usuario; su código Kotlin no se
+usa (el proyecto es Java y Kotlin añadiría el plugin y la stdlib).
 
 ## Lo que decidió el usuario
 
