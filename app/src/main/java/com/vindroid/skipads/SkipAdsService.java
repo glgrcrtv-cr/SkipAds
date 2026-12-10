@@ -134,7 +134,7 @@ public class SkipAdsService extends AccessibilityService {
             AccessibilityNodeInfo hit = LabelFinder.find(root, custom, "exact");
             if (hit == null) {
                 long t = SystemClock.uptimeMillis();
-                if (t - mLastPeek > 300) {
+                if (!custom.isCosmetic() && t - mLastPeek > 300) {
                     String hidden = LabelFinder.hidden(root, keyword);
                     if (hidden != null) {
                         mLastPeek = t;
@@ -260,7 +260,7 @@ public class SkipAdsService extends AccessibilityService {
             return false;
         }
         for (CustomRule custom : rule.getCustomRules().values()) {
-            if (isLabelAction(custom.getAction())) {
+            if (isLabelAction(custom.getAction()) || Rule.ACTION_HIDE.equals(custom.getAction())) {
                 continue;
             }
             String cls = custom.getClassName();
@@ -286,6 +286,11 @@ public class SkipAdsService extends AccessibilityService {
         AccessibilityNodeInfo node = LabelFinder.find(root, custom, "contains");
         if (node == null) {
             return false;
+        }
+        if (custom.isCosmetic() && Rule.ACTION_CLICK.equals(custom.getAction())) {
+            com.vindroid.skipads.filter.NodeView target =
+                    com.vindroid.skipads.filter.SelectorMatcher.clickTarget(new AccessibilityNodeView(node));
+            return click(target != null ? ((AccessibilityNodeView) target).info() : node);
         }
         if (Rule.ACTION_BACK.equals(custom.getAction())) {
             return performGlobalAction(GLOBAL_ACTION_BACK);

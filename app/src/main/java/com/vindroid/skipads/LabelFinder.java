@@ -7,6 +7,10 @@ class LabelFinder {
                                       String defaultMode) {
         android.graphics.Rect screen = new android.graphics.Rect();
         root.getBoundsInScreen(screen);
+        if (rule.isCosmetic()) {
+            java.util.List<com.vindroid.skipads.filter.NodeView> hits = findCosmetic(root, rule, screen, false);
+            return hits.isEmpty() ? null : ((AccessibilityNodeView) hits.get(0)).info();
+        }
         if (screen.width() <= 0 || screen.height() <= 0 || rule.getKeyword().isEmpty()) {
             return null;
         }
@@ -38,6 +42,40 @@ class LabelFinder {
             }
         }
         return hit;
+    }
+
+    /** Nodos objetivo de una regla cosmética (atajo por id cuando el selector es solo [id=…]). */
+    static java.util.List<com.vindroid.skipads.filter.NodeView> findCosmetic(
+            AccessibilityNodeInfo root, CustomRule rule, android.graphics.Rect screen, boolean areaGuard) {
+        com.vindroid.skipads.filter.Selector sel = rule.cosmetic().selector;
+        int[] scr = {screen.left, screen.top, screen.right, screen.bottom};
+        String id = onlyId(sel);
+        if (id != null) {
+            String full = id.contains(":id/") ? id : root.getPackageName() + ":id/" + id;
+            java.util.List<com.vindroid.skipads.filter.NodeView> out = new java.util.ArrayList<>();
+            for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(full)) {
+                if (n.isVisibleToUser()) {
+                    out.add(new AccessibilityNodeView(n));
+                }
+            }
+            return out;
+        }
+        return com.vindroid.skipads.filter.SelectorMatcher.find(
+                new AccessibilityNodeView(root), sel, scr, areaGuard);
+    }
+
+    private static String onlyId(com.vindroid.skipads.filter.Selector sel) {
+        if (sel.steps.size() != 1 || sel.upward != 0 || sel.upwardTo != null) {
+            return null;
+        }
+        com.vindroid.skipads.filter.Step st = sel.steps.get(0);
+        if (st.type != null || st.clickable || st.attrs.size() != 1 || !st.has.isEmpty()
+                || !st.not.isEmpty() || !st.hasText.isEmpty()) {
+            return null;
+        }
+        com.vindroid.skipads.filter.AttrCond c = st.attrs.get(0);
+        return c.field == com.vindroid.skipads.filter.AttrCond.Field.ID
+                && c.op == com.vindroid.skipads.filter.AttrCond.Op.EQ ? c.value : null;
     }
 
     private static AccessibilityNodeInfo walk(AccessibilityNodeInfo node, CustomRule rule,

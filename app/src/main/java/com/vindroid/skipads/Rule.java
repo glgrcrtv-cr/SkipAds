@@ -29,6 +29,7 @@ public class Rule {
     public static final String ACTION_SWIPE = "swipe";
     public static final String ACTION_SCROLL = "scroll";
     public static final String ACTION_FADE = "fade";
+    public static final String ACTION_HIDE = "hide";
 
     public static final String DEFAULT_KEYWORD = "跳过";
     public static final String DEFAULT_CLASS = "";
@@ -67,6 +68,26 @@ public class Rule {
                 Log.e(TAG, "missing exception when parsing custom rules.", e);
             }
         }
+    }
+
+    /** Copia de {@code base} (o regla vacía) con las reglas cosméticas añadidas. */
+    static Rule withCosmetic(Rule base, java.util.List<com.vindroid.skipads.filter.CosmeticRule> extra) {
+        Rule r = new Rule(new JSONObject());
+        r.mType = TYPE_CUSTOM;
+        if (base != null) {
+            if (TYPE_DEFAULT.equals(base.mType)) {
+                CustomRule def = new CustomRule(DEFAULT_KEYWORD, DEFAULT_CLASS, ACTION_CLICK);
+                r.mCustomRules.put(def.getId(), def);
+            } else {
+                r.mCustomRules.putAll(base.mCustomRules);
+                r.mClasses.addAll(base.mClasses);
+            }
+        }
+        for (com.vindroid.skipads.filter.CosmeticRule c : extra) {
+            CustomRule cr = CustomRule.from(c);
+            r.mCustomRules.put(cr.getId(), cr);
+        }
+        return r;
     }
 
     public String getType() {

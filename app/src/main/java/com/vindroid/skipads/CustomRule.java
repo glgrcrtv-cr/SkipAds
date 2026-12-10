@@ -18,6 +18,22 @@ public class CustomRule {
     private final String mClassName;
     private final String mAction;
     private org.json.JSONObject mParams;
+    private com.vindroid.skipads.filter.CosmeticRule mCosmetic;
+
+    /** Regla cosmética de la lista de filtros como CustomRule. */
+    static CustomRule from(com.vindroid.skipads.filter.CosmeticRule c) {
+        CustomRule r = new CustomRule(c.raw, "", c.action);
+        r.mCosmetic = c;
+        return r;
+    }
+
+    boolean isCosmetic() {
+        return mCosmetic != null;
+    }
+
+    com.vindroid.skipads.filter.CosmeticRule cosmetic() {
+        return mCosmetic;
+    }
 
     public CustomRule(String keyword, String className, String action) {
         mKeyword = TextUtils.isEmpty(keyword) ? Rule.DEFAULT_KEYWORD : keyword;
@@ -38,6 +54,9 @@ public class CustomRule {
     }
 
     boolean isAdvanced() {
+        if (mCosmetic != null) {
+            return true;
+        }
         if (mParams == null) {
             return false;
         }

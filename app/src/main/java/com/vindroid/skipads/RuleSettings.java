@@ -25,6 +25,8 @@ public class RuleSettings {
     private final Context mContext;
     private final SharedPreferences mSp;
     private final Map<String, Rule> mRules;
+    private final Map<String, Rule> mMerged = new HashMap<>();
+    private com.vindroid.skipads.filter.FilterList mMergedFrom;
 
     private static RuleSettings sInstance = null;
 
@@ -65,8 +67,11 @@ public class RuleSettings {
             for (int i = 0; i < array.length(); i++) {
                 array.getJSONObject(i).getString(KEY_PACKAGE);
             }
-            mRules.clear();
-            loadRules(array);
+            synchronized (this) {
+                mRules.clear();
+                mMerged.clear();
+                loadRules(array);
+            }
             mSp.edit().putString(Constants.KEY_CONFIG_DATA, json).apply();
             return true;
         } catch (IOException | JSONException e) {
@@ -75,19 +80,39 @@ public class RuleSettings {
         return false;
     }
 
-    public String[] getManagedApps() {
-        return mRules.keySet().toArray(new String[0]);
+    public synchronized String[] getManagedApps() {
+        java.util.Set<String> apps = new java.util.LinkedHashSet<>(mRules.keySet());
+        apps.addAll(DnsList.current(mContext).packages());
+        return apps.toArray(new String[0]);
     }
 
     public String getRuleData() {
         return mSp.getString(Constants.KEY_CONFIG_DATA, "");
     }
 
-    public Rule getRule(String packageName) {
-        if (TextUtils.isEmpty(packageName) || mRules.isEmpty()) {
+    public synchronized Rule getRule(String packageName) {
+        if (TextUtils.isEmpty(packageName)) {
             return null;
         }
-        return mRules.get(packageName);
+        com.vindroid.skipads.filter.FilterList list = DnsList.current(mContext);
+        if (list != mMergedFrom) {
+            mMerged.clear();
+            mMergedFrom = list;
+        }
+        if (mMerged.containsKey(packageName)) {
+            return mMerged.get(packageName);
+        }
+        Rule base = mRules.get(packageName);
+        Rule result = base;
+        // Las reglas globales (*) solo aplican a apps gestionadas (JSON o reglas propias).
+        if (base != null || list.packages().contains(packageName)) {
+            java.util.List<com.vindroid.skipads.filter.CosmeticRule> extra = list.forPackage(packageName);
+            if (!extra.isEmpty()) {
+                result = Rule.withCosmetic(base, extra);
+            }
+        }
+        mMerged.put(packageName, result);
+        return result;
     }
 
     private void loadRules(JSONArray json) {

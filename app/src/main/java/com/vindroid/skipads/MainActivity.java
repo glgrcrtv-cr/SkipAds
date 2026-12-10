@@ -51,14 +51,20 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             new Thread(() -> {
                 String msg;
                 try {
-                    int count = DnsList.importFromUrl(getApplicationContext(), address);
+                    DnsList.importFromUrl(getApplicationContext(), address);
                     prefs.edit().putString("url", address).apply();
-                    msg = "Dominios cargados: " + count;
+                    msg = null;
                 } catch (Exception e) {
                     msg = "Error: " + e.getMessage();
                 }
                 final String result = msg;
-                runOnUiThread(() -> toast(result));
+                runOnUiThread(() -> {
+                    if (result != null) {
+                        toast(result);
+                    } else {
+                        showImport();
+                    }
+                });
             }).start();
         });
         findViewById(R.id.btn_dns).setOnClickListener(v -> {
@@ -99,6 +105,37 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show();
     }
 
+    /** Resumen de la lista importada y aviso al servicio para recargar reglas. */
+    private void showImport() {
+        final com.vindroid.skipads.filter.FilterList list = DnsList.current(this);
+        sendBroadcast(new Intent(Constants.ACTION_RULE_UPDATE).setPackage(getPackageName()));
+        androidx.appcompat.app.AlertDialog.Builder b = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Lista cargada")
+                .setMessage(list.stats().summary())
+                .setPositiveButton("Aceptar", null);
+        if (!list.rejected().isEmpty()) {
+            b.setNeutralButton("Ver rechazadas", (d, w) -> {
+                StringBuilder sb = new StringBuilder();
+                for (String[] r : list.rejected()) {
+                    sb.append(r[0]).append("\n  — ").append(r[1]).append("\n\n");
+                }
+                android.widget.TextView tv = new android.widget.TextView(this);
+                tv.setText(sb);
+                tv.setTextIsSelectable(true);
+                int pad = (int) (16 * getResources().getDisplayMetrics().density);
+                tv.setPadding(pad, pad, pad, pad);
+                android.widget.ScrollView sv = new android.widget.ScrollView(this);
+                sv.addView(tv);
+                new androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("Rechazadas (máx. 200)")
+                        .setView(sv)
+                        .setPositiveButton("Cerrar", null)
+                        .show();
+            });
+        }
+        b.show();
+    }
+
     private void startDns() {
         startService(new Intent(this, DnsFilterService.class));
         toast("Filtro DNS activado");
@@ -135,7 +172,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         if (requestCode == 12303) {
             if (data != null && data.getData() != null) {
                 try {
-                    toast("Dominios cargados: " + DnsList.importFrom(this, data.getData()));
+                    DnsList.importFrom(this, data.getData());
+                    showImport();
                 } catch (Exception e) {
                     toast("Error: " + e.getMessage());
                 }
