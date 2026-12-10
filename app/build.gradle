@@ -11,7 +11,7 @@ android {
         minSdk 29
         targetSdk 36
         versionCode 100020000
-        versionName "1.0.5.2-inside"
+        versionName "1.0.6.0"
     }
 
     buildTypes {
