@@ -13,12 +13,12 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import com.vindroid.skipads.filter.DnsLine;
+import com.vindroid.skipads.filter.FilterList;
 import com.vindroid.skipads.filter.DnsRules;
 
 class DnsList {
     static final String FILE = "dns_list.txt";
-    private final DnsRules mRules = new DnsRules();
+    private FilterList mList;
 
     static int importFrom(Context context, Uri uri) throws IOException {
         try (InputStream in = context.getContentResolver().openInputStream(uri);
@@ -29,6 +29,7 @@ class DnsList {
                 out.write(buf, 0, n);
             }
         }
+        invalidate();
         return load(context).size();
     }
 
@@ -65,31 +66,50 @@ class DnsList {
             conn.disconnect();
             tmp.delete();
         }
+        invalidate();
         return load(context).size();
+    }
+
+    private static FilterList sCurrent;
+
+    /** Lista cargada (DNS + cosmética), cacheada hasta la próxima importación. */
+    static synchronized FilterList current(Context context) {
+        if (sCurrent == null) {
+            sCurrent = read(context);
+        }
+        return sCurrent;
+    }
+
+    private static synchronized void invalidate() {
+        sCurrent = null;
+    }
+
+    private static FilterList read(Context context) {
+        File file = new File(context.getFilesDir(), FILE);
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                file.exists() ? new FileInputStream(file) : new java.io.ByteArrayInputStream(new byte[0]),
+                StandardCharsets.UTF_8))) {
+            return FilterList.parse(reader);
+        } catch (IOException e) {
+            try {
+                return FilterList.parse(new BufferedReader(new java.io.StringReader("")));
+            } catch (IOException impossible) {
+                throw new IllegalStateException(impossible);
+            }
+        }
     }
 
     static DnsList load(Context context) {
         DnsList list = new DnsList();
-        File file = new File(context.getFilesDir(), FILE);
-        if (!file.exists()) {
-            return list;
-        }
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                new FileInputStream(file), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                DnsLine.apply(line, list.mRules);
-            }
-        } catch (IOException ignored) {
-        }
+        list.mList = current(context);
         return list;
     }
 
     DnsRules rules() {
-        return mRules;
+        return mList.dns();
     }
 
     int size() {
-        return mRules.blocks() + mRules.rewrites();
+        return mList.dns().blocks() + mList.dns().rewrites();
     }
 }
