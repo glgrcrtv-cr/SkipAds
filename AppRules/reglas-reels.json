@@ -1,0 +1,8 @@
+[
+  {"package": "com.facebook.katana", "rule": "custom", "custom_rules": [
+    {"keyword": "Publicidad", "action": "swipe", "inside": "Reel. Desliza el dedo", "lock": 440, "retry": 1000},
+    {"keyword": "Publicidad", "action": "scroll", "lock": 440, "retry": 1000},
+    {"keyword": "Publicidad", "action": "mute"},
+    {"keyword": "Publicidad", "action": "fade", "alpha": 150, "hold": 330, "out": 120}
+  ]}
+]
