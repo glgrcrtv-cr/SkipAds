@@ -13,12 +13,12 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
-import java.util.Locale;
+import com.vindroid.skipads.filter.DnsLine;
+import com.vindroid.skipads.filter.DnsRules;
 
 class DnsList {
     static final String FILE = "dns_list.txt";
-    private final HashSet<String> mDomains = new HashSet<>();
+    private final DnsRules mRules = new DnsRules();
 
     static int importFrom(Context context, Uri uri) throws IOException {
         try (InputStream in = context.getContentResolver().openInputStream(uri);
@@ -78,74 +78,18 @@ class DnsList {
                 new FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                String domain = parse(line);
-                if (domain != null) {
-                    list.mDomains.add(domain);
-                }
+                DnsLine.apply(line, list.mRules);
             }
         } catch (IOException ignored) {
         }
         return list;
     }
 
-    static String parse(String raw) {
-        String line = raw.trim();
-        if (line.isEmpty() || line.startsWith("#") || line.startsWith("!")
-                || line.startsWith("@@") || line.contains("##")
-                || line.contains("#@#") || line.contains("#?#")) {
-            return null;
-        }
-        int hash = line.indexOf('#');
-        if (hash > 0) {
-            line = line.substring(0, hash).trim();
-        }
-        String domain;
-        if (line.startsWith("||")) {
-            domain = line.substring(2);
-            for (int i = 0; i < domain.length(); i++) {
-                char c = domain.charAt(i);
-                if (c == '^' || c == '/' || c == '$' || c == '*' || c == '?') {
-                    domain = domain.substring(0, i);
-                    break;
-                }
-            }
-        } else {
-            String[] parts = line.split("\\s+");
-            if (parts.length == 1) {
-                domain = parts[0];
-            } else if (parts.length == 2 && (parts[0].equals("0.0.0.0")
-                    || parts[0].equals("127.0.0.1") || parts[0].equals("::"))) {
-                domain = parts[1];
-            } else {
-                return null;
-            }
-        }
-        domain = domain.toLowerCase(Locale.ROOT);
-        while (domain.endsWith(".")) {
-            domain = domain.substring(0, domain.length() - 1);
-        }
-        if (!domain.matches("[a-z0-9._-]+") || !domain.contains(".")
-                || domain.equals("0.0.0.0") || domain.startsWith(".")) {
-            return null;
-        }
-        return domain;
-    }
-
-    boolean blocks(String name) {
-        String n = name.toLowerCase(Locale.ROOT);
-        while (true) {
-            if (mDomains.contains(n)) {
-                return true;
-            }
-            int dot = n.indexOf('.');
-            if (dot < 0 || n.indexOf('.', dot + 1) < 0) {
-                return false;
-            }
-            n = n.substring(dot + 1);
-        }
+    DnsRules rules() {
+        return mRules;
     }
 
     int size() {
-        return mDomains.size();
+        return mRules.blocks() + mRules.rewrites();
     }
 }

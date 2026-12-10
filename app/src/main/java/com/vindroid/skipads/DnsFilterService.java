@@ -13,6 +13,10 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.SocketTimeoutException;
 import java.util.Arrays;
+import java.util.Collections;
+
+import com.vindroid.skipads.filter.DnsAnswer;
+import com.vindroid.skipads.filter.Verdict;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -24,6 +28,7 @@ public class DnsFilterService extends VpnService {
 
     private static final String TAG = "SkipAds.Dns";
     private static final String FAKE_DNS = "10.111.222.2";
+    private static final int SYNTH_TTL = 60;
     private static final String[] UPSTREAM = {"1.1.1.1", "8.8.8.8"};
 
     private ParcelFileDescriptor mTun;
@@ -109,12 +114,34 @@ public class DnsFilterService extends VpnService {
             int end = questionEnd(query);
             String name = end > 0 ? questionName(query) : null;
             byte[] reply;
-            if (name != null && mList.blocks(name)) {
-                reply = nxdomain(query, end);
+            Verdict v = name == null ? Verdict.PASS
+                    : mList.rules().decide(name, DnsAnswer.qtype(query, end), null);
+            switch (v.kind) {
+                case NXDOMAIN:
+                case RCODE:
+                    reply = DnsAnswer.rcode(query, end, v.rcode);
+                    break;
+                case ANSWER:
+                    reply = DnsAnswer.answer(query, end, DnsAnswer.qtype(query, end),
+                            Collections.singletonList(v.addr), SYNTH_TTL);
+                    break;
+                case EMPTY:
+                    reply = DnsAnswer.answer(query, end, DnsAnswer.qtype(query, end),
+                            Collections.<byte[]>emptyList(), SYNTH_TTL);
+                    break;
+                case RESOLVE_HOST:
+                    int qtype = DnsAnswer.qtype(query, end);
+                    byte[] upstream = forward(DnsAnswer.queryFor(v.host, qtype));
+                    reply = DnsAnswer.answer(query, end, qtype,
+                            DnsAnswer.addresses(upstream, qtype), SYNTH_TTL);
+                    break;
+                default:
+                    reply = forward(query);
+                    break;
+            }
+            if (v.kind != Verdict.Kind.PASS) {
                 sBlocked.incrementAndGet();
-                Log.d(TAG, "blocked: " + name);
-            } else {
-                reply = forward(query);
+                Log.d(TAG, v.kind + ": " + name);
             }
             if (reply == null) {
                 return;
@@ -152,16 +179,6 @@ public class DnsFilterService extends VpnService {
             pos += l + 1;
         }
         return name.toString();
-    }
-
-    private static byte[] nxdomain(byte[] q, int end) {
-        byte[] r = Arrays.copyOf(q, end);
-        r[2] = (byte) (0x80 | (q[2] & 0x79));
-        r[3] = (byte) 0x83;
-        for (int i = 6; i < 12; i++) {
-            r[i] = 0;
-        }
-        return r;
     }
 
     private byte[] forward(byte[] query) throws IOException {
