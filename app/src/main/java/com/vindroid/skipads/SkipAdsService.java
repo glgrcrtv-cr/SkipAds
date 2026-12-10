@@ -43,6 +43,9 @@ public class SkipAdsService extends AccessibilityService {
     private String mLabelPackage = "";
     private boolean mMuted;
     private FadeOverlay mFade;
+    private HideOverlay mHide;
+    private final Runnable mHideTick = this::updateHide;
+    private final Runnable mHideWatch = this::watchHide;
     private long mLastPeek;
     private boolean mLatched;
     private boolean mGone;
@@ -68,6 +71,8 @@ public class SkipAdsService extends AccessibilityService {
         }
         mLastEventAt = SystemClock.uptimeMillis();
         mLabelPackage = packageName;
+        mHandler.removeCallbacks(mHideTick);
+        mHandler.post(mHideTick);
         mHandler.removeCallbacks(mLabelTick);
         mHandler.post(mLabelTick);
         if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
@@ -216,6 +221,55 @@ public class SkipAdsService extends AccessibilityService {
         }
     }
 
+    /** Recalcula los recuadros de las reglas hide para la app en primer plano. */
+    private void updateHide() {
+        if (mHide == null) {
+            return;
+        }
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        String pkg = root == null ? null : String.valueOf(root.getPackageName());
+        Rule rule = pkg == null ? null : RuleSettings.getInstance(this).getRule(pkg);
+        if (rule == null) {
+            mHide.clear();
+            return;
+        }
+        Rect screen = new Rect();
+        root.getBoundsInScreen(screen);
+        java.util.List<int[]> bounds = new java.util.ArrayList<>();
+        java.util.List<Integer> colors = new java.util.ArrayList<>();
+        for (CustomRule custom : rule.getCustomRules().values()) {
+            if (!custom.isCosmetic() || !Rule.ACTION_HIDE.equals(custom.getAction())) {
+                continue;
+            }
+            int color = HideOverlay.parseColor(custom.cosmetic().color);
+            for (com.vindroid.skipads.filter.NodeView n : LabelFinder.findCosmetic(root, custom, screen, true)) {
+                if (bounds.size() >= HideOverlay.MAX) {
+                    break;
+                }
+                bounds.add(n.bounds());
+                colors.add(color);
+            }
+        }
+        mHide.update(pkg, bounds, colors);
+        mHandler.removeCallbacks(mHideWatch);
+        if (mHide.isShowing()) {
+            mHandler.postDelayed(mHideWatch, 300);
+        }
+    }
+
+    /** Sin eventos de otras apps: vigila que la app siga en primer plano mientras haya recuadros. */
+    private void watchHide() {
+        if (mHide == null || !mHide.isShowing()) {
+            return;
+        }
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || !mHide.packageName().contentEquals(String.valueOf(root.getPackageName()))) {
+            mHide.clear();
+            return;
+        }
+        mHandler.postDelayed(mHideWatch, 300);
+    }
+
     private static boolean isLabelAction(String action) {
         return Rule.ACTION_COVER.equals(action) || Rule.ACTION_FADE.equals(action) || Rule.ACTION_MUTE.equals(action)
                 || Rule.ACTION_SWIPE.equals(action) || Rule.ACTION_SCROLL.equals(action);
@@ -352,6 +406,11 @@ public class SkipAdsService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
+        if (mHide != null) {
+            mHide.clear();
+        }
+        mHandler.removeCallbacks(mHideTick);
+        mHandler.removeCallbacks(mHideWatch);
         mHandler.removeCallbacks(mRetry);
         mHandler.removeCallbacks(mLabelTick);
         setMuted(false);
@@ -361,6 +420,7 @@ public class SkipAdsService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         mFade = new FadeOverlay(this);
+        mHide = new HideOverlay(this);
         mTiming = new TimingModel(this);
         mRuleReceiver = new RuleBroadcastReceiver();
         IntentFilter filter = new IntentFilter(Constants.ACTION_RULE_UPDATE);
@@ -376,6 +436,11 @@ public class SkipAdsService extends AccessibilityService {
         if (mFade != null) {
             mFade.hide();
         }
+        if (mHide != null) {
+            mHide.clear();
+        }
+        mHandler.removeCallbacks(mHideTick);
+        mHandler.removeCallbacks(mHideWatch);
         mHandler.removeCallbacks(mRetry);
         mHandler.removeCallbacks(mLabelTick);
         setMuted(false);
