@@ -113,5 +113,6 @@ public class SelectorParserTest {
         assertTrue(reason("div:has(a").contains("paréntesis sin cerrar"));
         assertTrue(reason("[text=\"x]").contains("comillas sin cerrar"));
         assertTrue(reason("[text~=/(/]").contains("regex inválida"));
+        assertTrue(reason("[text=/ad/z]").contains("bandera regex no soportada"));
     }
 }

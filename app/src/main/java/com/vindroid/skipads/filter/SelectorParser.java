@@ -375,6 +375,9 @@ public final class SelectorParser {
         int last = v.lastIndexOf('/');
         String body = v.substring(1, last);
         String flags = v.substring(last + 1);
+        if (!flags.isEmpty() && !flags.equals("i")) {
+            throw new SelectorException("bandera regex no soportada: " + flags);
+        }
         int f = 0;
         if (flags.indexOf('i') >= 0) {
             f |= Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;

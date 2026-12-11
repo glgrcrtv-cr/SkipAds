@@ -41,7 +41,7 @@ Las reglas con ruta (`||d.com/ads^`) se rechazan: el DNS solo ve el dominio y bl
 | `node`, `*`, `Button`, `FrameLayout` | Cualquier nodo / clase Android que contiene ese nombre |
 | `[text…]`, `[desc…]`, `[id…]`, `[cls…]` | Texto, descripción, id de vista, clase |
 | `[link…]` | "href nativo": texto, descripción, id, hint, tooltip y extras |
-| `=`, `*=`, `^=`, `$=`, `~=/regex/i` | Igual, contiene, empieza, termina, regex |
+| `=`, `*=`, `^=`, `$=`, `~=/regex/i` | Igual, contiene, empieza, termina, regex (`i` para ignorar mayúsculas; otras banderas se rechazan) |
 | `:has(sel)`, `:not(sel)`, `:has-text(t)` | Descendiente, negación, texto en el subárbol |
 | `:upward(n)`, `:upward(sel)` | Aplicar al ancestro |
 | ` ` y `>` | Descendiente / hijo directo |
