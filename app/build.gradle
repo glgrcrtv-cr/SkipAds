@@ -10,8 +10,8 @@ android {
         applicationId "com.vindroid.skipads.cr"
         minSdk 29
         targetSdk 36
-        versionCode 100020000
-        versionName "1.0.6.0"
+        versionCode 100030000
+        versionName "1.0.7.0"
     }
 
     buildTypes {

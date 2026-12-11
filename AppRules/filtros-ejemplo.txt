@@ -1,0 +1,20 @@
+! Lista de ejemplo para SkipAds (filtros híbridos). Cárguela con "Lista DNS".
+! ---- DNS ----
+||doubleclick.net^
+0.0.0.0 ads.example.com
+@@||safe.doubleclick.net^
+||tracker.example.org^$dnsrewrite=0.0.0.0
+||redir.example.net^$dnsrewrite=NOERROR;CNAME;example.com
+! ---- Cosmética para apps nativas ----
+! Tapa la tarjeta que contiene "Patrocinado" en Instagram (acción hide por defecto)
+com.instagram.android##node:has([link*="Patrocinado"])
+! Salta el Reel con etiqueta "Publicidad" en Facebook
+com.facebook.katana##Button[desc^="Publicidad"]$action=swipe
+! Forma corta de la acción
+com.facebook.katana##[text~=/^(Omitir|Skip)$/i]:click()
+! Color del recuadro
+com.facebook.katana##[text="Sugerencias para ti"]:upward(2)$color=#18191A
+! ---- Traducción de sintaxis web ----
+||instagram.com##div:has(a[href*="ads/about"])
+! ---- Global con excepción ----
+*,~com.whatsapp##[text="Anuncio"]

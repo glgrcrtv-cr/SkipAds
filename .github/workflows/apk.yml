@@ -30,4 +30,4 @@ jobs:
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
           cp "$APK" "SkipAds-cr-${TAG}-debug.apk"
           sha256sum "SkipAds-cr-${TAG}-debug.apk" > SHA256.txt
-          gh release upload "$TAG" "SkipAds-cr-${TAG}-debug.apk" SHA256.txt AppRules/reglas-reels.json --clobber
+          gh release upload "$TAG" "SkipAds-cr-${TAG}-debug.apk" SHA256.txt AppRules/reglas-reels.json AppRules/filtros-ejemplo.txt --clobber
