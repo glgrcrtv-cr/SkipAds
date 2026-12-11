@@ -72,6 +72,10 @@ public class SkipAdsService extends AccessibilityService {
             return;
         }
         String packageName = event.getPackageName().toString();
+        if (DiagnosticLogger.isActive(this)
+                && DiagnosticLogger.targetPackage(this).equals(packageName)) {
+            DiagnosticLogger.record(this, event, getRootInActiveWindow());
+        }
         if (RuleSettings.getInstance(this).getRule(packageName) == null) {
             return;
         }
@@ -537,9 +541,17 @@ public class SkipAdsService extends AccessibilityService {
     }
 
     private void updateServiceInfo() {
-        String[] packageNames = RuleSettings.getInstance(this).getManagedApps();
+        java.util.Set<String> packages = new java.util.LinkedHashSet<>(
+                java.util.Arrays.asList(RuleSettings.getInstance(this).getManagedApps()));
+        if (DiagnosticLogger.isActive(this)) {
+            String target = DiagnosticLogger.targetPackage(this);
+            if (DiagnosticLogger.validPackage(target)) {
+                packages.add(target);
+            }
+        }
         AccessibilityServiceInfo info = getServiceInfo();
-        info.packageNames = packageNames.length > 0 ? packageNames : new String[]{getPackageName()};
+        info.packageNames = packages.isEmpty()
+                ? new String[]{getPackageName()} : packages.toArray(new String[0]);
         info.flags = AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
                 | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
                 | AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;

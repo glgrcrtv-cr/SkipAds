@@ -1,0 +1,105 @@
+[
+  {
+    "package": "com.google.android.youtube",
+    "rule": "default"
+  },
+  {
+    "package": "com.instagram.android",
+    "rule": "default"
+  },
+  {
+    "package": "com.facebook.katana",
+    "rule": "custom",
+    "custom_rules": [
+      {
+        "keyword": "Publicidad",
+        "action": "scroll",
+        "match": "exact",
+        "lock": 440,
+        "retry": 1000
+      },
+      {
+        "keyword": "Publicidad",
+        "action": "swipe",
+        "match": "exact",
+        "lock": 440,
+        "retry": 1000
+      },
+      {
+        "keyword": "Publicidad",
+        "action": "mute",
+        "match": "exact"
+      },
+      {
+        "keyword": "Publicidad",
+        "action": "fade",
+        "match": "exact",
+        "alpha": 150,
+        "hold": 330,
+        "out": 120
+      },
+      {
+        "keyword": "Patrocinado",
+        "action": "scroll",
+        "match": "exact",
+        "lock": 440,
+        "retry": 1000
+      },
+      {
+        "keyword": "Patrocinado",
+        "action": "swipe",
+        "match": "exact",
+        "lock": 440,
+        "retry": 1000
+      },
+      {
+        "keyword": "Patrocinado",
+        "action": "mute",
+        "match": "exact"
+      },
+      {
+        "keyword": "Patrocinado",
+        "action": "fade",
+        "match": "exact",
+        "alpha": 150,
+        "hold": 330,
+        "out": 120
+      },
+      {
+        "keyword": "Sponsored",
+        "action": "scroll",
+        "match": "exact",
+        "lock": 440,
+        "retry": 1000
+      },
+      {
+        "keyword": "Sponsored",
+        "action": "swipe",
+        "match": "exact",
+        "lock": 440,
+        "retry": 1000
+      },
+      {
+        "keyword": "Sponsored",
+        "action": "mute",
+        "match": "exact"
+      },
+      {
+        "keyword": "Sponsored",
+        "action": "fade",
+        "match": "exact",
+        "alpha": 150,
+        "hold": 330,
+        "out": 120
+      }
+    ]
+  },
+  {
+    "package": "com.vivaldi.browser",
+    "rule": "default"
+  },
+  {
+    "package": "com.google.android.googlequicksearchbox",
+    "rule": "default"
+  }
+]

@@ -64,6 +64,12 @@
         android:text="Capturar pantalla (inspector)" />
 
     <Button
+        android:id="@+id/btn_diagnostic_log"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Registro de diagnóstico local" />
+
+    <Button
         android:id="@+id/btn_timing_reset"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

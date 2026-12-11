@@ -44,6 +44,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             }
             sendBroadcast(new Intent(Experimental.ACTION_INSPECT).setPackage(getPackageName()));
         });
+        findViewById(R.id.btn_diagnostic_log).setOnClickListener(v -> showDiagnosticDialog());
         findViewById(R.id.btn_timing_reset).setOnClickListener(v -> {
             getSharedPreferences("timing", MODE_PRIVATE).edit().clear().apply();
             sendBroadcast(new Intent(Constants.ACTION_TIMING_RESET).setPackage(getPackageName()));
@@ -116,6 +117,64 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
     private void toast(String text) {
         android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    private void showDiagnosticDialog() {
+        if (DiagnosticLogger.isActive(this)) {
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Registro de diagnóstico activo")
+                    .setMessage("La captura es local y limitada al paquete "
+                            + DiagnosticLogger.targetPackage(this)
+                            + ". Se guardan estructura de accesibilidad y etiquetas publicitarias "
+                            + "reconocidas, no textos generales ni capturas de pantalla.")
+                    .setNegativeButton("Seguir capturando", null)
+                    .setPositiveButton("Detener y exportar", (dialog, which) -> {
+                        DiagnosticLogger.stop(this);
+                        sendBroadcast(new Intent(Constants.ACTION_RULE_UPDATE).setPackage(getPackageName()));
+                        Intent export = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        export.addCategory(Intent.CATEGORY_OPENABLE);
+                        export.setType("application/json");
+                        export.putExtra(Intent.EXTRA_TITLE, DiagnosticLogger.FILE);
+                        startActivityForResult(export, 12304);
+                    })
+                    .show();
+            return;
+        }
+
+        android.widget.EditText packageInput = new android.widget.EditText(this);
+        packageInput.setSingleLine(true);
+        packageInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_NORMAL);
+        packageInput.setHint("Paquete, por ejemplo com.facebook.katana");
+        packageInput.setText("com.facebook.katana");
+        int padding = (int) (20 * getResources().getDisplayMetrics().density);
+        packageInput.setPadding(padding, padding, padding, padding);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Iniciar registro local")
+                .setMessage("Captura durante un máximo de 10 minutos solo la app indicada. "
+                        + "Los textos se reducen a etiquetas de anuncios reconocidas; no se guardan "
+                        + "mensajes, imágenes, audio, vídeo ni tráfico de red. El archivo queda "
+                        + "privado hasta que decidas exportarlo.")
+                .setView(packageInput)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Iniciar", (dialog, which) -> {
+                    String target = packageInput.getText().toString().trim();
+                    if (!DiagnosticLogger.validPackage(target)) {
+                        toast("El paquete de la app no es válido");
+                        return;
+                    }
+                    try {
+                        DiagnosticLogger.start(this, target);
+                        sendBroadcast(new Intent(Constants.ACTION_RULE_UPDATE)
+                                .setPackage(getPackageName()));
+                        toast("Registro iniciado para " + target
+                                + ". Vuelve a esta app para detenerlo y exportar.");
+                    } catch (java.io.IOException e) {
+                        Log.e(TAG, "Could not start diagnostic log", e);
+                        toast("No se pudo iniciar el registro: " + e.getMessage());
+                    }
+                })
+                .show();
     }
 
     /** Resumen de la lista importada y aviso al servicio para recargar reglas. */
@@ -202,6 +261,34 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                         }
                     });
                 }).start();
+            }
+            return;
+        }
+        if (requestCode == 12304) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri destination = data.getData();
+                new Thread(() -> {
+                    String error = null;
+                    try (java.io.InputStream in = new java.io.FileInputStream(
+                            DiagnosticLogger.logFile(this));
+                         java.io.OutputStream out = getContentResolver().openOutputStream(destination)) {
+                        if (out == null) {
+                            throw new java.io.IOException("No se pudo crear el archivo exportado");
+                        }
+                        byte[] buffer = new byte[8192];
+                        int count;
+                        while ((count = in.read(buffer)) != -1) {
+                            out.write(buffer, 0, count);
+                        }
+                    } catch (Exception e) {
+                        error = e.getMessage();
+                        Log.e(TAG, "Could not export diagnostic log", e);
+                    }
+                    final String result = error;
+                    runOnUiThread(() -> toast(result == null
+                            ? "Registro exportado"
+                            : "Error al exportar: " + result));
+                }, "skipads-log-export").start();
             }
             return;
         }

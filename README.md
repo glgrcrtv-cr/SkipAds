@@ -58,6 +58,10 @@ Las reglas con ruta (`||d.com/ads^`) se rechazan: el DNS solo ve el dominio y bl
 - `/regex/`: regla DNS por expresión regular (máx. 200).
 - **Inspector**: guarda en Descargas el árbol de accesibilidad de la pantalla para escribir selectores.
 
+### Diagnóstico local de accesibilidad
+
+- **Registro de diagnóstico local**: captura durante un máximo de 10 minutos el árbol visible de un paquete indicado por el usuario, con hasta 300 muestras y 2 MB. Solo guarda etiquetas que coinciden con términos publicitarios reconocidos; omite texto general, extras y capturas de pantalla. El registro queda en el almacenamiento privado excluido de copias de seguridad y solo se exporta al detener la sesión.
+
 # Rule config
 
 | Name         | Type      | Description                                        |
@@ -73,6 +77,8 @@ Las reglas con ruta (`||d.com/ads^`) se rechazan: el DNS solo ve el dominio y bl
 | keyword | String | `*Optional*` triggered keyword, default value:`跳过`                     |
 | class   | String | `*Optional*` the class name of the triggered                             |
 | action  | String | `*Optional*` value:`click`, `back`, default value: `click`, see `action` |
+
+`AppRules/apps_comunes_es.json` configura YouTube, Instagram, Vivaldi y Google Discover con reglas predeterminadas, y añade reglas experimentales de Facebook para etiquetas exactas «Publicidad», «Patrocinado» y «Sponsored». En Facebook intenta avanzar el contenido, silenciarlo y mostrar un fundido breve; no oculta ni bloquea el anuncio. Verifica las etiquetas en tu versión antes de usarlo, ya que el árbol de accesibilidad y los paquetes pueden variar.
 
 `action`
 
