@@ -241,13 +241,16 @@ public class SkipAdsService extends AccessibilityService {
             if (!custom.isCosmetic() || !Rule.ACTION_HIDE.equals(custom.getAction())) {
                 continue;
             }
-            int color = HideOverlay.parseColor(custom.cosmetic().color);
+            String spec = custom.cosmetic().color;
+            boolean auto = "auto".equals(spec) && Experimental.on(this);
+            int color = HideOverlay.parseColor(spec);
             for (com.vindroid.skipads.filter.NodeView n : LabelFinder.findCosmetic(root, custom, screen, true)) {
                 if (bounds.size() >= HideOverlay.MAX) {
                     break;
                 }
-                bounds.add(n.bounds());
-                colors.add(color);
+                int[] b = n.bounds();
+                bounds.add(b);
+                colors.add(auto ? autoColor(b) : color);
             }
         }
         mHide.update(pkg, bounds, colors);
@@ -255,6 +258,44 @@ public class SkipAdsService extends AccessibilityService {
         if (mHide.isShowing()) {
             mHandler.postDelayed(mHideWatch, 300);
         }
+    }
+
+    private android.graphics.Bitmap mShot;
+    private long mShotAt;
+
+    /** Color del píxel 4 px por encima del recuadro, de la última captura (máx. una cada 2 s). */
+    private int autoColor(int[] b) {
+        long now = SystemClock.uptimeMillis();
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && now - mShotAt > 2000) {
+            mShotAt = now;
+            try {
+                takeScreenshot(android.view.Display.DEFAULT_DISPLAY, getMainExecutor(),
+                        new TakeScreenshotCallback() {
+                            @Override
+                            public void onSuccess(ScreenshotResult result) {
+                                android.hardware.HardwareBuffer hb = result.getHardwareBuffer();
+                                android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(
+                                        hb, result.getColorSpace());
+                                mShot = hw == null ? null : hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                                hb.close();
+                            }
+
+                            @Override
+                            public void onFailure(int errorCode) {
+                                Log.d(TAG, "screenshot: " + errorCode);
+                            }
+                        });
+            } catch (RuntimeException e) {
+                Log.d(TAG, "screenshot: " + e.getMessage());
+            }
+        }
+        android.graphics.Bitmap shot = mShot;
+        int x = b[0] + 4;
+        int y = b[1] - 4;
+        if (shot == null || x < 0 || y < 0 || x >= shot.getWidth() || y >= shot.getHeight()) {
+            return HideOverlay.DEFAULT_COLOR;
+        }
+        return 0xFF000000 | shot.getPixel(x, y);
     }
 
     /** Sin eventos de otras apps: vigila que la app siga en primer plano mientras haya recuadros. */
@@ -425,6 +466,7 @@ public class SkipAdsService extends AccessibilityService {
         mRuleReceiver = new RuleBroadcastReceiver();
         IntentFilter filter = new IntentFilter(Constants.ACTION_RULE_UPDATE);
         filter.addAction(Constants.ACTION_TIMING_RESET);
+        filter.addAction(Experimental.ACTION_INSPECT);
         ContextCompat.registerReceiver(
                 this, mRuleReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
         updateServiceInfo();
@@ -466,6 +508,14 @@ public class SkipAdsService extends AccessibilityService {
                 updateServiceInfo();
             } else if (Constants.ACTION_TIMING_RESET.equals(intent.getAction())) {
                 mTiming.reset();
+            } else if (Experimental.ACTION_INSPECT.equals(intent.getAction())) {
+                android.widget.Toast.makeText(SkipAdsService.this,
+                        "Abre la app a inspeccionar: captura en 5 s", android.widget.Toast.LENGTH_LONG).show();
+                mHandler.postDelayed(() -> new Thread(() -> {
+                    String msg = Inspector.dump(SkipAdsService.this);
+                    mHandler.post(() -> android.widget.Toast.makeText(SkipAdsService.this, msg,
+                            android.widget.Toast.LENGTH_LONG).show());
+                }).start(), 5000);
             }
         }
     }

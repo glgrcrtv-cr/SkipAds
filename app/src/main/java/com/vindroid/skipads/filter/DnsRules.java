@@ -11,6 +11,34 @@ public final class DnsRules {
     private final HashSet<String> mAllow = new HashSet<>();
     private final HashMap<String, Rewrite> mRewrite = new HashMap<>();
     private final HashSet<String> mImportantRewrite = new HashSet<>();
+    private final HashMap<String, HashSet<String>> mAppBlock = new HashMap<>();
+    private final java.util.ArrayList<java.util.regex.Pattern> mRegex = new java.util.ArrayList<>();
+    private volatile boolean mExperimental;
+    static final int MAX_REGEX = 200;
+
+    /** Activa reglas experimentales ($app y /regex/). */
+    public void setExperimental(boolean on) {
+        mExperimental = on;
+    }
+
+    /** Bloqueo solo para la app indicada (experimental). */
+    public void blockForApp(String d, String app) {
+        HashSet<String> apps = mAppBlock.get(d);
+        if (apps == null) {
+            apps = new HashSet<>();
+            mAppBlock.put(d, apps);
+        }
+        apps.add(app);
+    }
+
+    /** Regex de dominio (experimental); false si se superó el límite. */
+    public boolean addRegex(java.util.regex.Pattern p) {
+        if (mRegex.size() >= MAX_REGEX) {
+            return false;
+        }
+        mRegex.add(p);
+        return true;
+    }
 
     public void block(String d, boolean important) {
         mBlock.add(d);
@@ -60,6 +88,12 @@ public final class DnsRules {
             if (mBlock.contains(n)) {
                 block = true;
             }
+            if (mExperimental && app != null) {
+                HashSet<String> apps = mAppBlock.get(n);
+                if (apps != null && apps.contains(app)) {
+                    block = true;
+                }
+            }
             int dot = n.indexOf('.');
             if (dot < 0 || n.indexOf('.', dot + 1) < 0) {
                 break;
@@ -78,6 +112,15 @@ public final class DnsRules {
         if (rewrite != null) {
             return verdict(rewrite, qtype);
         }
+        if (!block && mExperimental) {
+            String full = name.toLowerCase(Locale.ROOT);
+            for (java.util.regex.Pattern p : mRegex) {
+                if (p.matcher(full).find()) {
+                    block = true;
+                    break;
+                }
+            }
+        }
         return block ? Verdict.NXDOMAIN : Verdict.PASS;
     }
 
@@ -95,7 +138,7 @@ public final class DnsRules {
     }
 
     public int blocks() {
-        return mBlock.size();
+        return mBlock.size() + mAppBlock.size() + mRegex.size();
     }
 
     public int allows() {

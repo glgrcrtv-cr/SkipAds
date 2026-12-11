@@ -31,6 +31,19 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mConfigBtn = findViewById(R.id.btn_config);
 
         mPermissionBtn.setOnClickListener(this);
+        androidx.appcompat.widget.SwitchCompat exp = findViewById(R.id.switch_experimental);
+        exp.setChecked(Experimental.on(this));
+        exp.setOnCheckedChangeListener((b, on) -> {
+            Experimental.set(this, on);
+            toast(on ? "Experimental activado (reinicie el filtro DNS para aplicarlo)" : "Experimental desactivado");
+        });
+        findViewById(R.id.btn_inspector).setOnClickListener(v -> {
+            if (!Experimental.on(this)) {
+                toast("Active primero Experimental");
+                return;
+            }
+            sendBroadcast(new Intent(Experimental.ACTION_INSPECT).setPackage(getPackageName()));
+        });
         findViewById(R.id.btn_timing_reset).setOnClickListener(v -> {
             getSharedPreferences("timing", MODE_PRIVATE).edit().clear().apply();
             sendBroadcast(new Intent(Constants.ACTION_TIMING_RESET).setPackage(getPackageName()));

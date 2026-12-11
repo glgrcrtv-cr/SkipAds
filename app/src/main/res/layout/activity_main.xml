@@ -51,6 +51,18 @@
         android:layout_height="wrap_content"
         android:text="Activar / desactivar filtro DNS" />
 
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/switch_experimental"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Experimental (color auto, DNS por app, regex DNS, inspector)" />
+
+    <Button
+        android:id="@+id/btn_inspector"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Capturar pantalla (inspector)" />
+
     <Button
         android:id="@+id/btn_timing_reset"
         android:layout_width="match_parent"

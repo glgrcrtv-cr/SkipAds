@@ -25,6 +25,16 @@ public final class DnsLine {
         if (comment > 0) {
             line = line.substring(0, comment).trim();
         }
+        if (line.startsWith("/") && line.length() > 2 && line.endsWith("/")) {
+            java.util.regex.Pattern p;
+            try {
+                p = java.util.regex.Pattern.compile(line.substring(1, line.length() - 1),
+                        java.util.regex.Pattern.CASE_INSENSITIVE);
+            } catch (java.util.regex.PatternSyntaxException e) {
+                return Outcome.reject("regex inválida");
+            }
+            return dns.addRegex(p) ? Outcome.OK : Outcome.reject("límite de 200 regex");
+        }
         if (line.startsWith("/")) {
             return Outcome.reject("regex DNS no soportada");
         }
@@ -69,6 +79,7 @@ public final class DnsLine {
         }
         boolean important = false;
         Rewrite rewrite = null;
+        String app = null;
         if (mods != null && !mods.isEmpty()) {
             for (String m : mods.split(",")) {
                 String mod = m.trim();
@@ -79,11 +90,23 @@ public final class DnsLine {
                     if (rewrite == null) {
                         return Outcome.reject("valor de dnsrewrite inválido");
                     }
+                } else if (mod.startsWith("app=")) {
+                    app = DomainMap.toPackage(mod.substring(4));
+                    if (app == null) {
+                        return Outcome.reject("app inválida");
+                    }
                 } else {
                     int eq = mod.indexOf('=');
                     return Outcome.reject("modificador no soportado: " + (eq > 0 ? mod.substring(0, eq) : mod));
                 }
             }
+        }
+        if (app != null) {
+            if (exception || rewrite != null) {
+                return Outcome.reject("$app solo admite bloqueo");
+            }
+            dns.blockForApp(domain, app);
+            return Outcome.OK;
         }
         if (exception) {
             dns.allow(domain);

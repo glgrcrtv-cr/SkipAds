@@ -34,6 +34,8 @@ public class DnsFilterService extends VpnService {
     private ParcelFileDescriptor mTun;
     private ExecutorService mPool;
     private DnsList mList;
+    private boolean mExperimental;
+    static final AtomicInteger sUnattributed = new AtomicInteger();
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -50,6 +52,8 @@ public class DnsFilterService extends VpnService {
 
     private void start() {
         mList = DnsList.load(this);
+        mExperimental = Experimental.on(this);
+        mList.rules().setExperimental(mExperimental);
         Builder builder = new Builder()
                 .setSession("SkipAds DNS")
                 .setMtu(1500)
@@ -115,7 +119,8 @@ public class DnsFilterService extends VpnService {
             String name = end > 0 ? questionName(query) : null;
             byte[] reply;
             Verdict v = name == null ? Verdict.PASS
-                    : mList.rules().decide(name, DnsAnswer.qtype(query, end), null);
+                    : mList.rules().decide(name, DnsAnswer.qtype(query, end),
+                    mExperimental ? ownerApp(p, ihl) : null);
             switch (v.kind) {
                 case NXDOMAIN:
                 case RCODE:
@@ -153,6 +158,29 @@ public class DnsFilterService extends VpnService {
         } catch (IOException | RuntimeException e) {
             Log.d(TAG, "handle: " + e.getMessage());
         }
+    }
+
+    /** Paquete que hizo la consulta (experimental); null si no se puede atribuir. */
+    private String ownerApp(byte[] p, int ihl) {
+        try {
+            android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+            java.net.InetSocketAddress local = new java.net.InetSocketAddress(
+                    InetAddress.getByAddress(Arrays.copyOfRange(p, 12, 16)),
+                    ((p[ihl] & 0xFF) << 8) | (p[ihl + 1] & 0xFF));
+            java.net.InetSocketAddress remote = new java.net.InetSocketAddress(
+                    InetAddress.getByAddress(Arrays.copyOfRange(p, 16, 20)), 53);
+            int uid = cm.getConnectionOwnerUid(android.system.OsConstants.IPPROTO_UDP, local, remote);
+            if (uid >= 0) {
+                String[] pkgs = getPackageManager().getPackagesForUid(uid);
+                if (pkgs != null && pkgs.length > 0) {
+                    return pkgs[0];
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            Log.d(TAG, "owner: " + e.getMessage());
+        }
+        sUnattributed.incrementAndGet();
+        return null;
     }
 
     private static int questionEnd(byte[] q) {
