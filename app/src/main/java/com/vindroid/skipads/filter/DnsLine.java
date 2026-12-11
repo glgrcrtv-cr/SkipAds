@@ -80,6 +80,7 @@ public final class DnsLine {
         boolean important = false;
         Rewrite rewrite = null;
         String app = null;
+        boolean bad = false;
         if (mods != null && !mods.isEmpty()) {
             for (String m : mods.split(",")) {
                 String mod = m.trim();
@@ -90,6 +91,8 @@ public final class DnsLine {
                     if (rewrite == null) {
                         return Outcome.reject("valor de dnsrewrite inválido");
                     }
+                } else if (mod.equals("badfilter")) {
+                    bad = true;
                 } else if (mod.startsWith("app=")) {
                     app = DomainMap.toPackage(mod.substring(4));
                     if (app == null) {
@@ -101,6 +104,10 @@ public final class DnsLine {
                 }
             }
         }
+        if (bad) {
+            dns.badfilter(exception ? "allow" : rewrite != null ? "rewrite" : "block", domain);
+            return Outcome.OK;
+        }
         if (app != null) {
             if (exception || rewrite != null) {
                 return Outcome.reject("$app solo admite bloqueo");
@@ -109,7 +116,11 @@ public final class DnsLine {
             return Outcome.OK;
         }
         if (exception) {
-            dns.allow(domain);
+            if (important) {
+                dns.allowImportant(domain);
+            } else {
+                dns.allow(domain);
+            }
         } else if (rewrite != null) {
             dns.rewrite(domain, rewrite, important);
         } else {

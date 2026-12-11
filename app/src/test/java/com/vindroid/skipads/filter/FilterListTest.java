@@ -125,4 +125,21 @@ public class FilterListTest {
         String s = fl("||instagram.com##div:has(a[href*=\"x\"])").stats().summary();
         assertTrue(s, s.contains("1 web: puede no tener efecto en la app"));
     }
+
+    @Test
+    public void badfilterCancelsRule() {
+        FilterList f = fl("||x.com^", "||x.com^$badfilter");
+        assertEquals(Verdict.Kind.PASS, f.dns().decide("x.com", 1, null).kind);
+        assertEquals(0, f.stats().rejected);
+    }
+
+    @Test
+    public void exceptionCancelsExtendedSyntax() {
+        assertTrue(fl("com.x.app#?#[text=\"A\"]", "com.x.app#@#[text=\"A\"]").forPackage("com.x.app").isEmpty());
+    }
+
+    @Test
+    public void genericExceptionCancelsEverywhere() {
+        assertTrue(fl("facebook.com##[text=\"A\"]", "#@#[text=\"A\"]").forPackage("com.facebook.katana").isEmpty());
+    }
 }

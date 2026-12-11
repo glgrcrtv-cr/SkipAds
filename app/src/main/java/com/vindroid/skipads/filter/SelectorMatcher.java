@@ -14,50 +14,59 @@ public final class SelectorMatcher {
     static final int CLICK_LEVELS = 8;
     static final int MAX_AREA_PERCENT = 60;
 
-    private int mBudget = MAX_NODES;
+    private int mWalkBudget = MAX_NODES;
+    /** Presupuesto de :has / :has-text, aparte del recorrido, por selector. */
+    private int mHasBudget;
+    private final Map<Selector, Map<NodeView, Boolean>> mHasMemo = new HashMap<>();
 
     private SelectorMatcher() {
     }
 
     public static List<NodeView> find(NodeView root, Selector s, int[] screen, boolean areaGuard) {
+        return findAll(root, java.util.Collections.singletonList(s), screen, areaGuard).get(0);
+    }
+
+    /** Un solo recorrido del árbol para todos los selectores; resultado en el mismo orden. */
+    public static List<List<NodeView>> findAll(NodeView root, List<Selector> sels, int[] screen,
+                                               boolean areaGuard) {
         SelectorMatcher m = new SelectorMatcher();
-        List<NodeView> hits = new ArrayList<>();
-        if (root != null) {
-            m.walk(root, s, 0, hits);
+        List<List<NodeView>> hits = new ArrayList<>(sels.size());
+        for (int i = 0; i < sels.size(); i++) {
+            hits.add(new ArrayList<NodeView>());
         }
-        // solo el más interno: se descartan los que son ancestros de otro acierto
-        List<NodeView> inner = new ArrayList<>();
-        for (NodeView n : hits) {
-            boolean ancestorOfOther = false;
-            for (NodeView o : hits) {
-                if (!o.equals(n) && isAncestor(n, o)) {
-                    ancestorOfOther = true;
-                    break;
-                }
-            }
-            if (!ancestorOfOther) {
-                inner.add(n);
-            }
+        if (root != null && !sels.isEmpty()) {
+            m.walk(root, sels, 0, hits);
         }
-        List<NodeView> out = new ArrayList<>();
-        Map<NodeView, Boolean> seen = new HashMap<>();
-        long screenArea = (long) (screen[2] - screen[0]) * (screen[3] - screen[1]);
-        for (NodeView n : inner) {
-            NodeView t = m.retarget(n, s);
-            if (t == null || seen.containsKey(t)) {
-                continue;
-            }
-            if (areaGuard && screenArea > 0) {
-                int[] b = t.bounds();
-                long area = (long) Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
-                if (area * 100 > screenArea * MAX_AREA_PERCENT) {
+        List<List<NodeView>> out = new ArrayList<>(sels.size());
+        for (int i = 0; i < sels.size(); i++) {
+            Selector s = sels.get(i);
+            List<NodeView> res = new ArrayList<>();
+            Map<NodeView, Boolean> seen = new HashMap<>();
+            for (NodeView n : hits.get(i)) {
+                NodeView t = m.retarget(n, s);
+                if (t == null || seen.containsKey(t)) {
                     continue;
                 }
+                if (areaGuard && !passesArea(t.bounds(), screen)) {
+                    continue;
+                }
+                seen.put(t, Boolean.TRUE);
+                res.add(t);
             }
-            seen.put(t, Boolean.TRUE);
-            out.add(t);
+            out.add(res);
         }
         return out;
+    }
+
+    /** Límites no vacíos y que no superen el 60 % de la pantalla. */
+    public static boolean passesArea(int[] b, int[] screen) {
+        long w = b[2] - b[0];
+        long h = b[3] - b[1];
+        if (w <= 0 || h <= 0) {
+            return false;
+        }
+        long screenArea = (long) (screen[2] - screen[0]) * (screen[3] - screen[1]);
+        return screenArea <= 0 || w * h * 100 <= screenArea * MAX_AREA_PERCENT;
     }
 
     /** El propio nodo o el primer ancestro clicable (máx. 8 niveles); null si no hay. */
@@ -72,21 +81,38 @@ public final class SelectorMatcher {
         return null;
     }
 
-    private void walk(NodeView n, Selector s, int depth, List<NodeView> hits) {
-        if (n.visible() && matches(n, s)) {
-            hits.add(n);
-        }
-        if (depth >= MAX_DEPTH) {
-            return;
-        }
-        int count = n.childCount();
-        for (int i = 0; i < count && mBudget > 0; i++) {
-            mBudget--;
-            NodeView c = n.child(i);
-            if (c != null) {
-                walk(c, s, depth + 1, hits);
+    /**
+     * Recorrido en postorden: un nodo solo cuenta si ningún descendiente acertó el mismo
+     * selector (se queda el más interno sin subir por los padres).
+     */
+    private boolean[] walk(NodeView n, List<Selector> sels, int depth, List<List<NodeView>> hits) {
+        int k = sels.size();
+        boolean[] below = new boolean[k];
+        if (depth < MAX_DEPTH) {
+            int count = n.childCount();
+            for (int i = 0; i < count && mWalkBudget > 0; i++) {
+                mWalkBudget--;
+                NodeView c = n.child(i);
+                if (c != null) {
+                    boolean[] sub = walk(c, sels, depth + 1, hits);
+                    for (int j = 0; j < k; j++) {
+                        below[j] |= sub[j];
+                    }
+                }
             }
         }
+        if (n.visible()) {
+            for (int j = 0; j < k; j++) {
+                if (!below[j]) {
+                    mHasBudget = MAX_NODES;
+                    if (matches(n, sels.get(j))) {
+                        hits.get(j).add(n);
+                        below[j] = true;
+                    }
+                }
+            }
+        }
+        return below;
     }
 
     private NodeView retarget(NodeView n, Selector s) {
@@ -166,22 +192,30 @@ public final class SelectorMatcher {
         return true;
     }
 
+    /** ¿Algún descendiente (máx. 12 niveles) cumple s? Memoizado por nodo. */
     private boolean hasDescendant(NodeView n, Selector s, int depth) {
-        if (depth >= HAS_DEPTH) {
-            return false;
+        Map<NodeView, Boolean> memo = mHasMemo.get(s);
+        if (memo == null) {
+            memo = new HashMap<>();
+            mHasMemo.put(s, memo);
         }
-        int count = n.childCount();
-        for (int i = 0; i < count && mBudget > 0; i++) {
-            mBudget--;
-            NodeView c = n.child(i);
-            if (c == null) {
-                continue;
-            }
-            if (matches(c, s) || hasDescendant(c, s, depth + 1)) {
-                return true;
+        Boolean known = memo.get(n);
+        if (known != null) {
+            return known;
+        }
+        boolean found = false;
+        if (depth < HAS_DEPTH) {
+            int count = n.childCount();
+            for (int i = 0; i < count && mHasBudget > 0 && !found; i++) {
+                mHasBudget--;
+                NodeView c = n.child(i);
+                if (c != null && (matches(c, s) || hasDescendant(c, s, depth + 1))) {
+                    found = true;
+                }
             }
         }
-        return false;
+        memo.put(n, found);
+        return found;
     }
 
     private boolean subtreeHasText(NodeView n, AttrCond c, int depth) {
@@ -192,8 +226,8 @@ public final class SelectorMatcher {
             return false;
         }
         int count = n.childCount();
-        for (int i = 0; i < count && mBudget > 0; i++) {
-            mBudget--;
+        for (int i = 0; i < count && mHasBudget > 0; i++) {
+            mHasBudget--;
             NodeView ch = n.child(i);
             if (ch != null && subtreeHasText(ch, c, depth + 1)) {
                 return true;
@@ -269,16 +303,5 @@ public final class SelectorMatcher {
             default:
                 return lv.equals(k);
         }
-    }
-
-    private static boolean isAncestor(NodeView a, NodeView b) {
-        NodeView p = b.parent();
-        for (int i = 0; i < MAX_DEPTH + 5 && p != null; i++) {
-            if (p.equals(a)) {
-                return true;
-            }
-            p = p.parent();
-        }
-        return false;
     }
 }

@@ -15,9 +15,12 @@ public final class CosmeticRule {
     /** $app, o null. */
     public final String app;
     public final String raw;
+    /** Texto del selector sin cabecera ni modificadores (para excepciones #@#). */
+    final String selectorText;
 
     CosmeticRule(String pkg, Set<String> excluded, Selector selector, String action, String color,
-                 String app, String raw) {
+                 String app, String raw, String selectorText) {
+        this.selectorText = selectorText;
         this.pkg = pkg;
         this.excluded = excluded;
         this.selector = selector;

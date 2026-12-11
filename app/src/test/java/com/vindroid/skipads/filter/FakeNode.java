@@ -7,6 +7,7 @@ import java.util.List;
 /** Nodo de prueba para el matcher. */
 final class FakeNode implements NodeView {
     static int visits;
+    static int parentCalls;
 
     String cls = "android.view.View";
     String text;
@@ -45,6 +46,6 @@ final class FakeNode implements NodeView {
     public boolean visible() { return visible; }
     public int childCount() { return children.size(); }
     public NodeView child(int i) { visits++; return children.get(i); }
-    public NodeView parent() { return parent; }
+    public NodeView parent() { parentCalls++; return parent; }
     public int[] bounds() { return bounds; }
 }

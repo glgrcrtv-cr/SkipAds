@@ -9,6 +9,8 @@ public final class DnsRules {
     private final HashSet<String> mBlock = new HashSet<>();
     private final HashSet<String> mImportantBlock = new HashSet<>();
     private final HashSet<String> mAllow = new HashSet<>();
+    private final HashSet<String> mImportantAllow = new HashSet<>();
+    private final java.util.ArrayList<String[]> mBad = new java.util.ArrayList<>();
     private final HashMap<String, Rewrite> mRewrite = new HashMap<>();
     private final HashSet<String> mImportantRewrite = new HashSet<>();
     private final HashMap<String, HashSet<String>> mAppBlock = new HashMap<>();
@@ -51,6 +53,38 @@ public final class DnsRules {
         mAllow.add(d);
     }
 
+    /** Excepción $important: gana sobre bloqueos y reescrituras important. */
+    public void allowImportant(String d) {
+        mAllow.add(d);
+        mImportantAllow.add(d);
+    }
+
+    /** $badfilter: anula la regla equivalente ("block", "allow" o "rewrite") al terminar la carga. */
+    public void badfilter(String kind, String d) {
+        mBad.add(new String[]{kind, d});
+    }
+
+    /** Aplica los $badfilter registrados. */
+    public void applyBadfilters() {
+        for (String[] b : mBad) {
+            switch (b[0]) {
+                case "block":
+                    mBlock.remove(b[1]);
+                    mImportantBlock.remove(b[1]);
+                    break;
+                case "allow":
+                    mAllow.remove(b[1]);
+                    mImportantAllow.remove(b[1]);
+                    break;
+                default:
+                    mRewrite.remove(b[1]);
+                    mImportantRewrite.remove(b[1]);
+                    break;
+            }
+        }
+        mBad.clear();
+    }
+
     public void rewrite(String d, Rewrite r, boolean important) {
         mRewrite.put(d, r);
         if (important) {
@@ -70,6 +104,7 @@ public final class DnsRules {
         boolean block = false;
         boolean importantBlock = false;
         boolean allow = false;
+        boolean importantAllow = false;
         Rewrite rewrite = null;
         Rewrite importantRewrite = null;
         while (true) {
@@ -81,6 +116,9 @@ public final class DnsRules {
             }
             if (mAllow.contains(n)) {
                 allow = true;
+                if (mImportantAllow.contains(n)) {
+                    importantAllow = true;
+                }
             }
             if (rewrite == null) {
                 rewrite = mRewrite.get(n);
@@ -99,6 +137,9 @@ public final class DnsRules {
                 break;
             }
             n = n.substring(dot + 1);
+        }
+        if (importantAllow) {
+            return Verdict.PASS;
         }
         if (importantRewrite != null) {
             return verdict(importantRewrite, qtype);
@@ -131,7 +172,9 @@ public final class DnsRules {
             case AAAA:
                 return qtype == 28 ? new Verdict(Verdict.Kind.ANSWER, r.addr, null, 0) : Verdict.EMPTY;
             case HOST:
-                return new Verdict(Verdict.Kind.RESOLVE_HOST, null, r.host, 0);
+                // solo A/AAAA: otros tipos copiarían rdata con punteros de compresión ajenos
+                return qtype == 1 || qtype == 28
+                        ? new Verdict(Verdict.Kind.RESOLVE_HOST, null, r.host, 0) : Verdict.EMPTY;
             default:
                 return new Verdict(Verdict.Kind.RCODE, null, null, r.rcode);
         }

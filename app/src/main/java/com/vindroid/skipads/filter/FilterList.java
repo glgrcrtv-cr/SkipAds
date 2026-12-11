@@ -192,7 +192,7 @@ public final class FilterList {
                 list = new ArrayList<>();
                 mCosmetic.put(t, list);
             }
-            list.add(new CosmeticRule(t, ex, sel, finalAction, color, app, line));
+            list.add(new CosmeticRule(t, ex, sel, finalAction, color, app, line, selText));
         }
     }
 
@@ -209,8 +209,9 @@ public final class FilterList {
         for (Map.Entry<String, List<CosmeticRule>> e : mCosmetic.entrySet()) {
             List<CosmeticRule> kept = new ArrayList<>();
             for (CosmeticRule c : e.getValue()) {
-                String key = e.getKey() + "##" + selectorText(c.raw);
-                if (mExceptions.contains(key)) {
+                // #@# del mismo destino, o genérico (sin destino) que anula en todas las apps
+                if (mExceptions.contains(e.getKey() + "##" + c.selectorText)
+                        || mExceptions.contains(GLOBAL + "##" + c.selectorText)) {
                     continue;
                 }
                 kept.add(c);
@@ -221,22 +222,12 @@ public final class FilterList {
             }
             e.setValue(kept);
         }
+        mDns.applyBadfilters();
         mStats.cosmetic = raws.size();
         mStats.cosmeticWeb = webRaws.size();
         mStats.dnsBlock = mDns.blocks();
         mStats.dnsAllow = mDns.allows();
         mStats.dnsRewrite = mDns.rewrites();
-    }
-
-    private static String selectorText(String raw) {
-        int i = raw.indexOf("##");
-        String body = raw.substring(i + 2);
-        int dollar = body.lastIndexOf('$');
-        if (dollar > Math.max(body.lastIndexOf(']'), body.lastIndexOf(')'))
-                && body.substring(dollar + 1).matches("[a-z]+=.*")) {
-            body = body.substring(0, dollar);
-        }
-        return body.trim();
     }
 
     public DnsRules dns() {

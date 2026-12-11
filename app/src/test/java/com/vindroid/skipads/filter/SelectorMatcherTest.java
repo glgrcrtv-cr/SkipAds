@@ -134,4 +134,74 @@ public class SelectorMatcherTest {
         SelectorMatcher.find(big, p("[text=\"nunca\"]"), SCREEN, false);
         assertTrue("visitas " + FakeNode.visits, FakeNode.visits <= 2000);
     }
+
+    private static FakeNode feed(int posts, int nodesPerPost, int... sponsored) {
+        FakeNode r = new FakeNode("root").at(0, 0, 1080, 2400);
+        FakeNode l = new FakeNode("list").at(0, 0, 1080, 2400);
+        r.add(l);
+        java.util.Set<Integer> sp = new java.util.HashSet<>();
+        for (int i : sponsored) {
+            sp.add(i);
+        }
+        for (int i = 0; i < posts; i++) {
+            FakeNode post = new FakeNode("post").at(0, i * 10, 1080, i * 10 + 10);
+            for (int j = 0; j < nodesPerPost - 1; j++) {
+                FakeNode c = new FakeNode("c").at(0, i * 10, 10, i * 10 + 5);
+                c.text = (j == nodesPerPost - 2 && sp.contains(i)) ? "Sponsored" : "x" + j;
+                post.add(c);
+            }
+            l.add(post);
+        }
+        return r;
+    }
+
+    @Test
+    public void hasDoesNotStarveTheWalk() {
+        FakeNode r = feed(30, 33, 5, 20, 28);
+        List<NodeView> hits = SelectorMatcher.find(r, p("div:has([text=\"Sponsored\"])"), SCREEN, true);
+        assertEquals(3, hits.size());
+    }
+
+    @Test
+    public void innermostWithoutParentStorm() {
+        FakeNode big = new FakeNode("x").at(0, 0, 1080, 2400);
+        for (int i = 0; i < 200; i++) {
+            FakeNode a = new FakeNode("y").at(0, 0, 10, 10);
+            a.id = "a" + i;
+            big.add(a);
+        }
+        big.id = "a-root";
+        FakeNode.parentCalls = 0;
+        List<NodeView> hits = SelectorMatcher.find(big, p("[id*=a]"), SCREEN, false);
+        assertEquals(200, hits.size());
+        assertTrue("parent() " + FakeNode.parentCalls, FakeNode.parentCalls < 1000);
+    }
+
+    @Test
+    public void zeroAreaTargetDroppedForHide() {
+        label.at(0, 900, 0, 900);
+        assertTrue(SelectorMatcher.find(root, p("[text=\"Patrocinado\"]"), SCREEN, true).isEmpty());
+    }
+
+    @Test
+    public void areaRuleIsShared() {
+        assertTrue(SelectorMatcher.passesArea(new int[]{0, 0, 100, 100}, SCREEN));
+        assertFalse(SelectorMatcher.passesArea(new int[]{0, 0, 1080, 1700}, SCREEN));
+        assertFalse(SelectorMatcher.passesArea(new int[]{5, 5, 5, 50}, SCREEN));
+    }
+
+    @Test
+    public void findAllWalksOnce() {
+        FakeNode r = feed(30, 33, 5);
+        java.util.List<Selector> sels = new java.util.ArrayList<>();
+        for (int i = 0; i < 300; i++) {
+            sels.add(p("[text=\"nada" + i + "\"]"));
+        }
+        sels.add(p("[text=\"Sponsored\"]"));
+        FakeNode.visits = 0;
+        List<List<NodeView>> all = SelectorMatcher.findAll(r, sels, SCREEN, false);
+        assertEquals(301, all.size());
+        assertEquals(1, all.get(300).size());
+        assertTrue("visitas " + FakeNode.visits, FakeNode.visits <= 2000);
+    }
 }

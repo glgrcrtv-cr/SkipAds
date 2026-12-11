@@ -184,12 +184,24 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         }
         if (requestCode == 12303) {
             if (data != null && data.getData() != null) {
-                try {
-                    DnsList.importFrom(this, data.getData());
-                    showImport();
-                } catch (Exception e) {
-                    toast("Error: " + e.getMessage());
-                }
+                final Uri picked = data.getData();
+                toast("Cargando lista...");
+                new Thread(() -> {
+                    String err = null;
+                    try {
+                        DnsList.importFrom(getApplicationContext(), picked);
+                    } catch (Exception e) {
+                        err = "Error: " + e.getMessage();
+                    }
+                    final String result = err;
+                    runOnUiThread(() -> {
+                        if (result != null) {
+                            toast(result);
+                        } else {
+                            showImport();
+                        }
+                    });
+                }).start();
             }
             return;
         }

@@ -46,6 +46,12 @@ public class SkipAdsService extends AccessibilityService {
     private HideOverlay mHide;
     private final Runnable mHideTick = this::updateHide;
     private final Runnable mHideWatch = this::watchHide;
+    private static final long HIDE_DEBOUNCE_MS = 120;
+    private static final long COSMETIC_LABEL_MS = 120;
+    private boolean mHidePending;
+    private long mCosmeticAt;
+    private java.util.Map<CustomRule, java.util.List<com.vindroid.skipads.filter.NodeView>> mCosmeticHits =
+            new java.util.HashMap<>();
     private long mLastPeek;
     private boolean mLatched;
     private boolean mGone;
@@ -71,8 +77,10 @@ public class SkipAdsService extends AccessibilityService {
         }
         mLastEventAt = SystemClock.uptimeMillis();
         mLabelPackage = packageName;
-        mHandler.removeCallbacks(mHideTick);
-        mHandler.post(mHideTick);
+        if (!mHidePending) {
+            mHidePending = true;
+            mHandler.postDelayed(mHideTick, HIDE_DEBOUNCE_MS);
+        }
         mHandler.removeCallbacks(mLabelTick);
         mHandler.post(mLabelTick);
         if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
@@ -129,6 +137,23 @@ public class SkipAdsService extends AccessibilityService {
         boolean fade = false;
         CustomRule fadeRule = null;
         CustomRule trigger = null;
+        long nowLabels = SystemClock.uptimeMillis();
+        if (nowLabels - mCosmeticAt >= COSMETIC_LABEL_MS) {
+            mCosmeticAt = nowLabels;
+            java.util.List<CustomRule> cosmeticLabels = new java.util.ArrayList<>();
+            for (CustomRule custom : rule.getCustomRules().values()) {
+                if (custom.isCosmetic() && isLabelAction(custom.getAction())) {
+                    cosmeticLabels.add(custom);
+                }
+            }
+            if (cosmeticLabels.isEmpty()) {
+                mCosmeticHits = new java.util.HashMap<>();
+            } else {
+                Rect scr = new Rect();
+                root.getBoundsInScreen(scr);
+                mCosmeticHits = LabelFinder.findCosmeticAll(root, cosmeticLabels, scr, false);
+            }
+        }
         for (CustomRule custom : rule.getCustomRules().values()) {
             String action = custom.getAction();
             if (!isLabelAction(action)) {
@@ -136,7 +161,13 @@ public class SkipAdsService extends AccessibilityService {
             }
             active = true;
             String keyword = custom.getKeyword();
-            AccessibilityNodeInfo hit = LabelFinder.find(root, custom, "exact");
+            AccessibilityNodeInfo hit;
+            if (custom.isCosmetic()) {
+                java.util.List<com.vindroid.skipads.filter.NodeView> hits = mCosmeticHits.get(custom);
+                hit = hits == null || hits.isEmpty() ? null : ((AccessibilityNodeView) hits.get(0)).info();
+            } else {
+                hit = LabelFinder.find(root, custom, "exact");
+            }
             if (hit == null) {
                 long t = SystemClock.uptimeMillis();
                 if (!custom.isCosmetic() && t - mLastPeek > 300) {
@@ -223,6 +254,7 @@ public class SkipAdsService extends AccessibilityService {
 
     /** Recalcula los recuadros de las reglas hide para la app en primer plano. */
     private void updateHide() {
+        mHidePending = false;
         if (mHide == null) {
             return;
         }
@@ -237,14 +269,25 @@ public class SkipAdsService extends AccessibilityService {
         root.getBoundsInScreen(screen);
         java.util.List<int[]> bounds = new java.util.ArrayList<>();
         java.util.List<Integer> colors = new java.util.ArrayList<>();
+        java.util.List<CustomRule> hideRules = new java.util.ArrayList<>();
         for (CustomRule custom : rule.getCustomRules().values()) {
-            if (!custom.isCosmetic() || !Rule.ACTION_HIDE.equals(custom.getAction())) {
+            if (custom.isCosmetic() && Rule.ACTION_HIDE.equals(custom.getAction())) {
+                hideRules.add(custom);
+            }
+        }
+        java.util.Map<CustomRule, java.util.List<com.vindroid.skipads.filter.NodeView>> found =
+                hideRules.isEmpty() ? java.util.Collections.<CustomRule, java.util.List<com.vindroid.skipads.filter.NodeView>>emptyMap()
+                        : LabelFinder.findCosmeticAll(root, hideRules, screen, true);
+        boolean experimental = Experimental.on(this);
+        for (CustomRule custom : hideRules) {
+            String spec = custom.cosmetic().color;
+            boolean auto = "auto".equals(spec) && experimental;
+            int color = HideOverlay.parseColor(spec);
+            java.util.List<com.vindroid.skipads.filter.NodeView> nodes = found.get(custom);
+            if (nodes == null) {
                 continue;
             }
-            String spec = custom.cosmetic().color;
-            boolean auto = "auto".equals(spec) && Experimental.on(this);
-            int color = HideOverlay.parseColor(spec);
-            for (com.vindroid.skipads.filter.NodeView n : LabelFinder.findCosmetic(root, custom, screen, true)) {
+            for (com.vindroid.skipads.filter.NodeView n : nodes) {
                 if (bounds.size() >= HideOverlay.MAX) {
                     break;
                 }
@@ -452,6 +495,7 @@ public class SkipAdsService extends AccessibilityService {
         }
         mHandler.removeCallbacks(mHideTick);
         mHandler.removeCallbacks(mHideWatch);
+        mHidePending = false;
         mHandler.removeCallbacks(mRetry);
         mHandler.removeCallbacks(mLabelTick);
         setMuted(false);
@@ -483,6 +527,7 @@ public class SkipAdsService extends AccessibilityService {
         }
         mHandler.removeCallbacks(mHideTick);
         mHandler.removeCallbacks(mHideWatch);
+        mHidePending = false;
         mHandler.removeCallbacks(mRetry);
         mHandler.removeCallbacks(mLabelTick);
         setMuted(false);

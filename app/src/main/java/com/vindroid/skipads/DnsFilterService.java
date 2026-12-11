@@ -33,7 +33,7 @@ public class DnsFilterService extends VpnService {
 
     private ParcelFileDescriptor mTun;
     private ExecutorService mPool;
-    private DnsList mList;
+    private volatile DnsList mList;
     private boolean mExperimental;
     static final AtomicInteger sUnattributed = new AtomicInteger();
 
@@ -51,9 +51,7 @@ public class DnsFilterService extends VpnService {
     }
 
     private void start() {
-        mList = DnsList.load(this);
         mExperimental = Experimental.on(this);
-        mList.rules().setExperimental(mExperimental);
         Builder builder = new Builder()
                 .setSession("SkipAds DNS")
                 .setMtu(1500)
@@ -71,9 +69,15 @@ public class DnsFilterService extends VpnService {
         sRunning = true;
         sBlocked.set(0);
         mPool = Executors.newFixedThreadPool(8);
-        Log.i(TAG, "started, domains: " + mList.size());
         final ParcelFileDescriptor tun = mTun;
-        new Thread(() -> loop(tun), "skipads-dns").start();
+        new Thread(() -> {
+            // la lista se parsea en este hilo, no en el principal
+            DnsList list = DnsList.load(this);
+            list.rules().setExperimental(mExperimental);
+            mList = list;
+            Log.i(TAG, "started, domains: " + list.size());
+            loop(tun);
+        }, "skipads-dns").start();
     }
 
     private void loop(ParcelFileDescriptor tun) {

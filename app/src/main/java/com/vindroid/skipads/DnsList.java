@@ -70,18 +70,80 @@ class DnsList {
         return load(context).size();
     }
 
-    private static FilterList sCurrent;
+    private static volatile FilterList sCurrent;
+    private static FilterList sEmpty;
+    private static boolean sLoading;
+    private static int sGeneration;
 
-    /** Lista cargada (DNS + cosmética), cacheada hasta la próxima importación. */
-    static synchronized FilterList current(Context context) {
-        if (sCurrent == null) {
-            sCurrent = read(context);
+    /**
+     * Lista cargada (DNS + cosmética). Nunca parsea en el hilo que llama: si aún no está
+     * lista, devuelve una lista vacía, la carga en segundo plano y avisa con ACTION_RULE_UPDATE.
+     */
+    static FilterList current(Context context) {
+        FilterList c = sCurrent;
+        if (c != null) {
+            return c;
         }
-        return sCurrent;
+        startLoad(context.getApplicationContext());
+        return empty();
+    }
+
+    /** Carga bloqueante: solo desde hilos de fondo. */
+    static FilterList currentBlocking(Context context) {
+        FilterList c = sCurrent;
+        if (c != null) {
+            return c;
+        }
+        int gen;
+        synchronized (DnsList.class) {
+            gen = sGeneration;
+        }
+        FilterList f = read(context);
+        synchronized (DnsList.class) {
+            if (gen == sGeneration) {
+                sCurrent = f;
+            }
+        }
+        return f;
+    }
+
+    private static synchronized void startLoad(final Context app) {
+        if (sLoading) {
+            return;
+        }
+        sLoading = true;
+        final int gen = sGeneration;
+        new Thread(() -> {
+            FilterList f = read(app);
+            boolean stored;
+            synchronized (DnsList.class) {
+                sLoading = false;
+                stored = gen == sGeneration && sCurrent == null;
+                if (stored) {
+                    sCurrent = f;
+                }
+            }
+            if (stored) {
+                app.sendBroadcast(new android.content.Intent(Constants.ACTION_RULE_UPDATE)
+                        .setPackage(app.getPackageName()));
+            }
+        }, "skipads-filters").start();
+    }
+
+    private static synchronized FilterList empty() {
+        if (sEmpty == null) {
+            try {
+                sEmpty = FilterList.parse(new BufferedReader(new java.io.StringReader("")));
+            } catch (IOException impossible) {
+                throw new IllegalStateException(impossible);
+            }
+        }
+        return sEmpty;
     }
 
     private static synchronized void invalidate() {
         sCurrent = null;
+        sGeneration++;
     }
 
     private static FilterList read(Context context) {
@@ -101,7 +163,7 @@ class DnsList {
 
     static DnsList load(Context context) {
         DnsList list = new DnsList();
-        list.mList = current(context);
+        list.mList = currentBlocking(context);
         return list;
     }
 

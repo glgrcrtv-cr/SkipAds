@@ -44,24 +44,54 @@ class LabelFinder {
         return hit;
     }
 
-    /** Nodos objetivo de una regla cosmética (atajo por id cuando el selector es solo [id=…]). */
+    /** Nodos objetivo de una regla cosmética. */
     static java.util.List<com.vindroid.skipads.filter.NodeView> findCosmetic(
             AccessibilityNodeInfo root, CustomRule rule, android.graphics.Rect screen, boolean areaGuard) {
-        com.vindroid.skipads.filter.Selector sel = rule.cosmetic().selector;
+        return findCosmeticAll(root, java.util.Collections.singletonList(rule), screen, areaGuard).get(rule);
+    }
+
+    /**
+     * Todas las reglas cosméticas en un solo recorrido del árbol. Las de solo [id=…] usan
+     * findAccessibilityNodeInfosByViewId (con la misma guardia de área) y, si no encuentran
+     * nada, pasan al recorrido general.
+     */
+    static java.util.Map<CustomRule, java.util.List<com.vindroid.skipads.filter.NodeView>> findCosmeticAll(
+            AccessibilityNodeInfo root, java.util.List<CustomRule> rules, android.graphics.Rect screen,
+            boolean areaGuard) {
         int[] scr = {screen.left, screen.top, screen.right, screen.bottom};
-        String id = onlyId(sel);
-        if (id != null) {
-            String full = id.contains(":id/") ? id : root.getPackageName() + ":id/" + id;
-            java.util.List<com.vindroid.skipads.filter.NodeView> out = new java.util.ArrayList<>();
-            for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(full)) {
-                if (n.isVisibleToUser()) {
-                    out.add(new AccessibilityNodeView(n));
+        java.util.Map<CustomRule, java.util.List<com.vindroid.skipads.filter.NodeView>> out = new java.util.HashMap<>();
+        java.util.List<CustomRule> walkRules = new java.util.ArrayList<>();
+        java.util.List<com.vindroid.skipads.filter.Selector> sels = new java.util.ArrayList<>();
+        for (CustomRule rule : rules) {
+            com.vindroid.skipads.filter.Selector sel = rule.cosmetic().selector;
+            String id = onlyId(sel);
+            if (id != null) {
+                String full = id.contains(":id/") ? id : root.getPackageName() + ":id/" + id;
+                java.util.List<com.vindroid.skipads.filter.NodeView> hits = new java.util.ArrayList<>();
+                for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(full)) {
+                    AccessibilityNodeView v = new AccessibilityNodeView(n);
+                    if (n.isVisibleToUser() && (!areaGuard
+                            || com.vindroid.skipads.filter.SelectorMatcher.passesArea(v.bounds(), scr))) {
+                        hits.add(v);
+                    }
+                }
+                if (!hits.isEmpty()) {
+                    out.put(rule, hits);
+                    continue;
                 }
             }
-            return out;
+            walkRules.add(rule);
+            sels.add(sel);
         }
-        return com.vindroid.skipads.filter.SelectorMatcher.find(
-                new AccessibilityNodeView(root), sel, scr, areaGuard);
+        if (!sels.isEmpty()) {
+            java.util.List<java.util.List<com.vindroid.skipads.filter.NodeView>> all =
+                    com.vindroid.skipads.filter.SelectorMatcher.findAll(
+                            new AccessibilityNodeView(root), sels, scr, areaGuard);
+            for (int i = 0; i < walkRules.size(); i++) {
+                out.put(walkRules.get(i), all.get(i));
+            }
+        }
+        return out;
     }
 
     private static String onlyId(com.vindroid.skipads.filter.Selector sel) {

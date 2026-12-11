@@ -50,4 +50,20 @@ public class DnsRulesTest {
         }
         assertEquals("límite de 200 regex", DnsLine.apply("/^r200\\./", d).reason());
     }
+
+    @Test
+    public void importantExceptionBeatsImportantBlock() {
+        DnsRules d = new DnsRules();
+        DnsLine.apply("||x.com^$important", d);
+        DnsLine.apply("@@||x.com^$important", d);
+        assertEquals(Verdict.Kind.PASS, d.decide("x.com", 1, null).kind);
+    }
+
+    @Test
+    public void hostRewriteOnlyForAddressQueries() {
+        DnsRules d = new DnsRules();
+        DnsLine.apply("||t.com^$dnsrewrite=NOERROR;CNAME;safe.tld", d);
+        assertEquals(Verdict.Kind.EMPTY, d.decide("t.com", 65, null).kind);
+        assertEquals(Verdict.Kind.RESOLVE_HOST, d.decide("t.com", 28, null).kind);
+    }
 }

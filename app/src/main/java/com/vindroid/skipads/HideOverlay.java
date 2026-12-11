@@ -38,14 +38,20 @@ final class HideOverlay {
             clear();
             mPackage = pkg;
         }
-        int n = Math.min(MAX, bounds.size());
-        for (int i = 0; i < n; i++) {
-            int[] b = bounds.get(i);
-            WindowManager.LayoutParams lp = params(b);
-            if (lp == null) {
-                continue;
+        // compactar: los límites vacíos no ocupan posición (evita recuadros viejos pegados)
+        List<WindowManager.LayoutParams> lps = new ArrayList<>();
+        List<Integer> cols = new ArrayList<>();
+        for (int i = 0; i < bounds.size() && lps.size() < MAX; i++) {
+            WindowManager.LayoutParams lp = params(bounds.get(i));
+            if (lp != null) {
+                lps.add(lp);
+                cols.add(i < colors.size() && colors.get(i) != null ? colors.get(i) : DEFAULT_COLOR);
             }
-            int color = i < colors.size() && colors.get(i) != null ? colors.get(i) : DEFAULT_COLOR;
+        }
+        int n = lps.size();
+        for (int i = 0; i < n; i++) {
+            WindowManager.LayoutParams lp = lps.get(i);
+            int color = cols.get(i);
             if (i < mViews.size()) {
                 View v = mViews.get(i);
                 v.setBackgroundColor(color);
