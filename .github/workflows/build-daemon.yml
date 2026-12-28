@@ -1,5 +1,8 @@
 name: build-daemon
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [feat/skipads-rust-daemon]
@@ -35,3 +38,13 @@ jobs:
         with:
           name: skipads-daemon-arm64
           path: daemon/target/aarch64-linux-android/release/skipads-daemon
+
+      - name: Publish prerelease for phone download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: daemon-latest
+          name: skipads-daemon (latest build)
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: daemon/target/aarch64-linux-android/release/skipads-daemon
