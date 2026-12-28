@@ -93,7 +93,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             }
             try {
                 DaemonController.start(this);
-                runOnUiThread(() -> mDaemonStatusTextView.setText("Daemon iniciado"));
+                Thread.sleep(2000);
+                String status = DaemonController.status();
+                runOnUiThread(() -> mDaemonStatusTextView.setText("Daemon iniciado\n" + status));
             } catch (Throwable e) {
                 Log.e(TAG, "[startDaemon] failed", e);
                 runOnUiThread(() -> mDaemonStatusTextView.setText("Error al iniciar: " + e));

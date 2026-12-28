@@ -35,18 +35,50 @@ pub fn parse_focus(line: &str) -> Option<(String, String)> {
 
 pub const DUMP_PATH: &str = "/data/local/tmp/skipads_dump.xml";
 
-/// Runs commands through `rish` (Shizuku shell, uid 2000).
+/// Picks the program and arguments for a shell command. Already running as
+/// shell/root (started by Shizuku) means `sh -c`; otherwise go through `rish`.
+pub fn shell_invocation(direct: bool, cmd: &str) -> (&'static str, Vec<String>) {
+    let program = if direct { "sh" } else { "rish" };
+    (program, vec!["-c".to_string(), cmd.to_string()])
+}
+
+/// True when this process already has shell (2000) or root (0) privileges.
+fn running_privileged() -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata("/proc/self")
+        .map(|m| m.uid() == 2000 || m.uid() == 0)
+        .unwrap_or(false)
+}
+
+pub const LOG_PATH: &str = "/data/local/tmp/skipads.log";
+
+fn log_error(msg: &str) {
+    let _ = crate::daemon::append_log(
+        std::path::Path::new(LOG_PATH),
+        &format!("shell error: {}\n", msg.trim()),
+        512 * 1024,
+    );
+}
+
+/// Runs commands with shell privileges: directly when already uid 2000,
+/// through `rish` (Shizuku) when started from Termux.
 pub struct RishShell;
 
 impl RishShell {
     fn run(&self, cmd: &str) -> Result<String, ShellError> {
-        let out = Command::new("rish")
-            .arg("-c")
-            .arg(cmd)
+        let (program, args) = shell_invocation(running_privileged(), cmd);
+        let out = Command::new(program)
+            .args(&args)
             .output()
-            .map_err(|e| ShellError::Failed(e.to_string()))?;
+            .map_err(|e| {
+                let msg = format!("{program}: {e}");
+                log_error(&msg);
+                ShellError::Failed(msg)
+            })?;
         if !out.status.success() {
-            return Err(ShellError::Failed(String::from_utf8_lossy(&out.stderr).into_owned()));
+            let msg = String::from_utf8_lossy(&out.stderr).into_owned();
+            log_error(&format!("`{cmd}` -> {msg}"));
+            return Err(ShellError::Failed(msg));
         }
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     }

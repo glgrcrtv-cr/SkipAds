@@ -67,6 +67,11 @@ public final class DaemonController {
         runShell(DaemonCommands.startArgs(nativeDir));
     }
 
+    /** Pid and log tail of the daemon, read through Shizuku. */
+    public static String status() throws Exception {
+        return runShell(DaemonCommands.statusArgs()).trim();
+    }
+
     public static void stop() throws Exception {
         runShell(DaemonCommands.stopArgs());
     }
@@ -122,13 +127,17 @@ public final class DaemonController {
     }
 
     /** Shizuku.newProcess is not public in every api version; call it reflectively. */
-    private static void runShell(String[] args) throws Exception {
+    private static String runShell(String[] args) throws Exception {
         Method m = Shizuku.class.getDeclaredMethod(
                 "newProcess", String[].class, String[].class, String.class);
         m.setAccessible(true);
         Object process = m.invoke(null, args, null, null);
-        if (process instanceof Process) {
-            ((Process) process).waitFor();
+        if (!(process instanceof Process)) {
+            return "";
         }
+        Process p = (Process) process;
+        String out = new String(readAll(p.getInputStream()));
+        p.waitFor();
+        return out;
     }
 }

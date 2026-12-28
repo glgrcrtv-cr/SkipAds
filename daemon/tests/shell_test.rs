@@ -19,3 +19,12 @@ fn clase_relativa_se_resuelve_con_el_paquete() {
 fn linea_sin_foco_devuelve_none() {
     assert_eq!(parse_focus("mCurrentFocus=null"), None);
 }
+
+#[test]
+fn con_privilegios_usa_sh_directo_y_sin_ellos_rish() {
+    use skipads_daemon::shell::shell_invocation;
+    let (p, a) = shell_invocation(true, "input tap 1 2");
+    assert_eq!(p, "sh");
+    assert_eq!(a, vec!["-c".to_string(), "input tap 1 2".to_string()]);
+    assert_eq!(shell_invocation(false, "x").0, "rish");
+}

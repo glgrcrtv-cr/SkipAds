@@ -13,11 +13,12 @@ public class DaemonCommandsTest {
         assertArrayEquals(new String[]{"sh", "-c"}, new String[]{args[0], args[1]});
         assertTrue(args[2].contains("/data/app/x/lib/arm64/libskipads_daemon.so /sdcard/app_rules.json"));
         assertTrue(args[2].endsWith("&"));
+        assertTrue(args[2].contains("nohup"));
     }
 
     @Test
     public void stop_mata_por_nombre_del_binario() {
         String[] args = DaemonCommands.stopArgs();
-        assertTrue(args[2].equals("pkill -f libskipads_daemon.so"));
+        assertTrue(args[2].equals("pkill -f '[l]ibskipads_daemon'"));
     }
 }

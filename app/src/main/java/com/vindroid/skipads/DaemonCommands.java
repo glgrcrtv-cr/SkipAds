@@ -10,12 +10,20 @@ public final class DaemonCommands {
 
     /** Detached start: sh runs the daemon in the background and returns at once. */
     public static String[] startArgs(String nativeLibDir) {
-        String cmd = "nohup " + nativeLibDir + "/" + BINARY_NAME + " " + RULES_PATH
-                + " >/dev/null 2>&1 &";
+        String cmd = "S=; command -v setsid >/dev/null 2>&1 && S=setsid; $S nohup "
+                + nativeLibDir + "/" + BINARY_NAME + " " + RULES_PATH
+                + " >/dev/null 2>&1 </dev/null &";
         return new String[]{"sh", "-c", cmd};
     }
 
     public static String[] stopArgs() {
-        return new String[]{"sh", "-c", "pkill -f " + BINARY_NAME};
+        return new String[]{"sh", "-c", "pkill -f '[l]ibskipads_daemon'"};
+    }
+
+    /** Running pid (if any) and the last log lines. The [l] keeps pgrep from matching itself. */
+    public static String[] statusArgs() {
+        return new String[]{"sh", "-c",
+                "echo pid=$(pgrep -f '[l]ibskipads_daemon' | head -n1); "
+                        + "tail -n 6 /data/local/tmp/skipads.log 2>&1"};
     }
 }
