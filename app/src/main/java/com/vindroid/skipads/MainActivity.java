@@ -71,18 +71,26 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void startDaemon() {
-        boolean ready;
-        try {
-            ready = DaemonController.isShizukuReady();
-        } catch (Throwable t) {
-            ready = false;
-        }
-        if (!ready) {
-            mDaemonStatusTextView.setText("Shizuku no listo: revisa que esté activo y concede permiso, luego pulsa de nuevo");
-            DaemonController.requestShizukuPermission(SHIZUKU_REQUEST_CODE);
-            return;
-        }
         new Thread(() -> {
+            try {
+                DaemonController.ensureRulesFile(this);
+            } catch (Throwable e) {
+                Log.e(TAG, "[startDaemon] rules file", e);
+                runOnUiThread(() -> mDaemonStatusTextView.setText(
+                        "No se pudo crear /sdcard/app_rules.json (concede acceso a todos los archivos): " + e));
+                return;
+            }
+            boolean ready = DaemonController.isShizukuReady();
+            if (!ready) {
+                String info = DaemonController.diagnose();
+                Log.w(TAG, "[startDaemon] shizuku not ready: " + info);
+                runOnUiThread(() -> {
+                    mDaemonStatusTextView.setText("Shizuku no listo: " + info
+                            + ". Rules: /sdcard/app_rules.json creado.");
+                    DaemonController.requestShizukuPermission(SHIZUKU_REQUEST_CODE);
+                });
+                return;
+            }
             try {
                 DaemonController.start(this);
                 runOnUiThread(() -> mDaemonStatusTextView.setText("Daemon iniciado"));

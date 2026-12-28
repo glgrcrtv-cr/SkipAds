@@ -26,6 +26,32 @@ public final class DaemonController {
         }
     }
 
+    /** Human-readable Shizuku state for the status line. */
+    public static String diagnose() {
+        String ping;
+        String perm;
+        try {
+            ping = String.valueOf(Shizuku.pingBinder());
+        } catch (Throwable t) {
+            ping = "error: " + t;
+        }
+        try {
+            perm = String.valueOf(Shizuku.checkSelfPermission());
+        } catch (Throwable t) {
+            perm = "error: " + t;
+        }
+        return "pingBinder=" + ping + ", checkSelfPermission=" + perm
+                + " (0=granted), version=" + safeVersion();
+    }
+
+    private static String safeVersion() {
+        try {
+            return String.valueOf(Shizuku.getVersion());
+        } catch (Throwable t) {
+            return "error: " + t;
+        }
+    }
+
     public static void requestShizukuPermission(int requestCode) {
         try {
             Shizuku.requestPermission(requestCode);
@@ -45,7 +71,8 @@ public final class DaemonController {
         runShell(DaemonCommands.stopArgs());
     }
 
-    private static void ensureRulesFile(Context context) throws IOException {
+    /** Creates /sdcard/app_rules.json from the bundled preset when missing. */
+    public static void ensureRulesFile(Context context) throws IOException {
         File target = new File(DaemonCommands.RULES_PATH);
         if (target.exists()) {
             return;
