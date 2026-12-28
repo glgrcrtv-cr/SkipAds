@@ -39,6 +39,28 @@ jobs:
           name: skipads-daemon-arm64
           path: daemon/target/aarch64-linux-android/release/skipads-daemon
 
+      - name: Place daemon in APK jniLibs
+        working-directory: .
+        run: |
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp daemon/target/aarch64-linux-android/release/skipads-daemon app/src/main/jniLibs/arm64-v8a/libskipads_daemon.so
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build APK and run Java unit tests
+        working-directory: .
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skipads-apk-debug
+          path: app/build/outputs/apk/debug/*.apk
+
       - name: Publish prerelease for phone download
         uses: softprops/action-gh-release@v2
         with:
@@ -47,4 +69,6 @@ jobs:
           prerelease: true
           make_latest: false
           overwrite_files: true
-          files: daemon/target/aarch64-linux-android/release/skipads-daemon
+          files: |
+            daemon/target/aarch64-linux-android/release/skipads-daemon
+            app/build/outputs/apk/debug/app-debug.apk

@@ -1,0 +1,64 @@
+package com.vindroid.skipads;
+
+import android.content.Context;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.reflect.Method;
+
+import rikka.shizuku.Shizuku;
+
+/** Starts and stops the embedded Rust daemon through Shizuku (shell, uid 2000). */
+public final class DaemonController {
+
+    private DaemonController() {
+    }
+
+    public static boolean isShizukuReady() {
+        return Shizuku.pingBinder()
+                && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static void requestShizukuPermission(int requestCode) {
+        Shizuku.requestPermission(requestCode);
+    }
+
+    /** Copies the bundled preset to /sdcard if missing, then starts the daemon. */
+    public static void start(Context context) throws Exception {
+        ensureRulesFile(context);
+        String nativeDir = context.getApplicationInfo().nativeLibraryDir;
+        runShell(DaemonCommands.startArgs(nativeDir));
+    }
+
+    public static void stop() throws Exception {
+        runShell(DaemonCommands.stopArgs());
+    }
+
+    private static void ensureRulesFile(Context context) throws IOException {
+        File target = new File(DaemonCommands.RULES_PATH);
+        if (target.exists()) {
+            return;
+        }
+        try (InputStream in = context.getAssets().open("app_rules.json");
+             OutputStream out = new java.io.FileOutputStream(target)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+        }
+    }
+
+    /** Shizuku.newProcess is not public in every api version; call it reflectively. */
+    private static void runShell(String[] args) throws Exception {
+        Method m = Shizuku.class.getDeclaredMethod(
+                "newProcess", String[].class, String[].class, String.class);
+        m.setAccessible(true);
+        Object process = m.invoke(null, args, null, null);
+        if (process instanceof Process) {
+            ((Process) process).waitFor();
+        }
+    }
+}

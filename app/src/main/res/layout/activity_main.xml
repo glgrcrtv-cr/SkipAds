@@ -19,6 +19,23 @@
         android:layout_height="wrap_content"
         android:text="Auth a11y service" />
 
+    <Button
+        android:id="@+id/btn_daemon_start"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Iniciar daemon (Shizuku)" />
+
+    <Button
+        android:id="@+id/btn_daemon_stop"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Detener daemon" />
+
+    <TextView
+        android:id="@+id/text_daemon_status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
     <TextView
         android:id="@+id/text_config_path"
         android:layout_width="wrap_content"

@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.TextView;
+import android.content.pm.PackageManager;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -19,6 +20,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     TextView mConfigDataTextView;
     Button mPermissionBtn;
     Button mConfigBtn;
+    Button mDaemonStartBtn;
+    Button mDaemonStopBtn;
+    TextView mDaemonStatusTextView;
+
+    private static final int SHIZUKU_REQUEST_CODE = 4321;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,9 +35,14 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mConfigDataTextView = findViewById(R.id.text_config_data);
         mPermissionBtn = findViewById(R.id.btn_permission);
         mConfigBtn = findViewById(R.id.btn_config);
+        mDaemonStartBtn = findViewById(R.id.btn_daemon_start);
+        mDaemonStopBtn = findViewById(R.id.btn_daemon_stop);
+        mDaemonStatusTextView = findViewById(R.id.text_daemon_status);
 
         mPermissionBtn.setOnClickListener(this);
         mConfigBtn.setOnClickListener(this);
+        mDaemonStartBtn.setOnClickListener(this);
+        mDaemonStopBtn.setOnClickListener(this);
 
         mConfigDataTextView.setText(RuleSettings.getInstance(this).getRuleData());
     }
@@ -47,12 +58,45 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 intent = new Intent(android.provider.Settings.ACTION_SETTINGS);
                 startActivity(intent);
             }
+        } else if (R.id.btn_daemon_start == v.getId()) {
+            startDaemon();
+        } else if (R.id.btn_daemon_stop == v.getId()) {
+            stopDaemon();
         } else if (R.id.btn_config == v.getId()) {
             intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("application/json");
             startActivityForResult(intent, 12301);
         }
+    }
+
+    private void startDaemon() {
+        if (!DaemonController.isShizukuReady()) {
+            mDaemonStatusTextView.setText("Shizuku no listo: revisa que esté activo y concede permiso, luego pulsa de nuevo");
+            DaemonController.requestShizukuPermission(SHIZUKU_REQUEST_CODE);
+            return;
+        }
+        new Thread(() -> {
+            try {
+                DaemonController.start(this);
+                runOnUiThread(() -> mDaemonStatusTextView.setText("Daemon iniciado"));
+            } catch (Exception e) {
+                Log.e(TAG, "[startDaemon] failed", e);
+                runOnUiThread(() -> mDaemonStatusTextView.setText("Error al iniciar: " + e));
+            }
+        }).start();
+    }
+
+    private void stopDaemon() {
+        new Thread(() -> {
+            try {
+                DaemonController.stop();
+                runOnUiThread(() -> mDaemonStatusTextView.setText("Daemon detenido"));
+            } catch (Exception e) {
+                Log.e(TAG, "[stopDaemon] failed", e);
+                runOnUiThread(() -> mDaemonStatusTextView.setText("Error al detener: " + e));
+            }
+        }).start();
     }
 
     @Override
