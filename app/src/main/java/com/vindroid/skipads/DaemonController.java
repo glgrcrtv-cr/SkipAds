@@ -16,13 +16,22 @@ public final class DaemonController {
     private DaemonController() {
     }
 
+    /** Shizuku throws IllegalStateException when its binder is not received yet. */
     public static boolean isShizukuReady() {
-        return Shizuku.pingBinder()
-                && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        try {
+            return Shizuku.pingBinder()
+                    && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static void requestShizukuPermission(int requestCode) {
-        Shizuku.requestPermission(requestCode);
+        try {
+            Shizuku.requestPermission(requestCode);
+        } catch (Throwable t) {
+            android.util.Log.e("SkipAds.Daemon", "[requestShizukuPermission]", t);
+        }
     }
 
     /** Copies the bundled preset to /sdcard if missing, then starts the daemon. */

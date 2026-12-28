@@ -71,7 +71,13 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void startDaemon() {
-        if (!DaemonController.isShizukuReady()) {
+        boolean ready;
+        try {
+            ready = DaemonController.isShizukuReady();
+        } catch (Throwable t) {
+            ready = false;
+        }
+        if (!ready) {
             mDaemonStatusTextView.setText("Shizuku no listo: revisa que esté activo y concede permiso, luego pulsa de nuevo");
             DaemonController.requestShizukuPermission(SHIZUKU_REQUEST_CODE);
             return;
@@ -80,7 +86,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             try {
                 DaemonController.start(this);
                 runOnUiThread(() -> mDaemonStatusTextView.setText("Daemon iniciado"));
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 Log.e(TAG, "[startDaemon] failed", e);
                 runOnUiThread(() -> mDaemonStatusTextView.setText("Error al iniciar: " + e));
             }
@@ -92,7 +98,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             try {
                 DaemonController.stop();
                 runOnUiThread(() -> mDaemonStatusTextView.setText("Daemon detenido"));
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 Log.e(TAG, "[stopDaemon] failed", e);
                 runOnUiThread(() -> mDaemonStatusTextView.setText("Error al detener: " + e));
             }
