@@ -1,21 +1,154 @@
 [
-{"package": "com.netease.cloudmusic", "rule": "custom", "custom_rules":[
-    {"class": "com.netease.cloudmusic.activity.MainActivity"},
-    {"class": "com.netease.cloudmusic.activity.LoadingAdActivity"}
-]},
-{"package": "com.smzdm.client.android", "rule": "custom", "custom_rules": [
-    {"class": "com.smzdm.client.android.app.WelComeActivity"}, 
-    {"keyword": "马上更新", "class": "android.app.Dialog", "action": "back"},
-    {"keyword": "广告", "class": "android.app.Dialog", "action": "back"}
-]},
-{"package": "com.sankuai.meituan.takeoutnew", "rule": "custom", "custom_rules": [
-    {"class": "com.sankuai.meituan.takeoutnew.ui.page.boot.SplashAdActivity"},
-    {"keyword": "发现新版本", "class": "com.sankuai.waimai.business.page.homepage.widget.dialog.UpdateForceInstallDialog", "action": "back"}
-]},
-{"package": "tv.danmaku.bili", "rule": "custom", "custom_rules": [
-    {"class": "tv.danmaku.bili.MainActivityV2"}
-]},
-{"package": "com.jingdong.app.mall", "rule": "custom", "custom_rules": [
-    {"class": "com.jingdong.app.mall.MainFrameActivity"}
-]}
+ {
+  "package": "com.google.android.youtube",
+  "rule": "custom",
+  "custom_rules": [
+   {
+    "keyword": "(?i)^(omitir|saltar|skip)( anuncios?| ads?)?$",
+    "match": "text",
+    "action": "click"
+   },
+   {
+    "keyword": "(?i)^(omitir|saltar|skip)( anuncios?| ads?)?$",
+    "match": "content-desc",
+    "action": "click"
+   },
+   {
+    "keyword": "(?i)^(cerrar anuncio|close ad|ad closed)$",
+    "match": "content-desc",
+    "action": "click"
+   },
+   {
+    "keyword": "skip_ad_button$",
+    "match": "resource-id",
+    "action": "click"
+   }
+  ]
+ },
+ {
+  "package": "com.facebook.katana",
+  "rule": "custom",
+  "custom_rules": [
+   {
+    "keyword": "(?i)^(omitir|saltar|skip)( anuncios?| ads?)?$",
+    "match": "text",
+    "action": "click"
+   },
+   {
+    "keyword": "(?i)^(omitir|saltar|skip)( anuncios?| ads?)?$",
+    "match": "content-desc",
+    "action": "click"
+   },
+   {
+    "keyword": "(?i)^(cerrar anuncio|close ad|ad closed)$",
+    "match": "content-desc",
+    "action": "click"
+   }
+  ]
+ },
+ {
+  "package": "com.instagram.android",
+  "rule": "custom",
+  "custom_rules": [
+   {
+    "keyword": "(?i)^(omitir|saltar|skip)( anuncios?| ads?)?$",
+    "match": "text",
+    "action": "click"
+   },
+   {
+    "keyword": "(?i)^(omitir|saltar|skip)( anuncios?| ads?)?$",
+    "match": "content-desc",
+    "action": "click"
+   },
+   {
+    "keyword": "(?i)^(cerrar anuncio|close ad|ad closed)$",
+    "match": "content-desc",
+    "action": "click"
+   }
+  ]
+ },
+ {
+  "package": "com.google.android.googlequicksearchbox",
+  "rule": "custom",
+  "custom_rules": [
+   {
+    "keyword": "(?i)^(omitir|saltar|skip)( anuncios?| ads?)?$",
+    "match": "text",
+    "action": "click"
+   },
+   {
+    "keyword": "(?i)^(omitir|saltar|skip)( anuncios?| ads?)?$",
+    "match": "content-desc",
+    "action": "click"
+   },
+   {
+    "keyword": "(?i)^(cerrar anuncio|close ad|ad closed)$",
+    "match": "content-desc",
+    "action": "click"
+   }
+  ]
+ },
+ {
+  "package": "com.netease.cloudmusic",
+  "rule": "custom",
+  "custom_rules": [
+   {
+    "class": "com.netease.cloudmusic.activity.MainActivity"
+   },
+   {
+    "class": "com.netease.cloudmusic.activity.LoadingAdActivity"
+   }
+  ]
+ },
+ {
+  "package": "com.smzdm.client.android",
+  "rule": "custom",
+  "custom_rules": [
+   {
+    "class": "com.smzdm.client.android.app.WelComeActivity"
+   },
+   {
+    "keyword": "马上更新",
+    "class": "android.app.Dialog",
+    "action": "back"
+   },
+   {
+    "keyword": "广告",
+    "class": "android.app.Dialog",
+    "action": "back"
+   }
+  ]
+ },
+ {
+  "package": "com.sankuai.meituan.takeoutnew",
+  "rule": "custom",
+  "custom_rules": [
+   {
+    "class": "com.sankuai.meituan.takeoutnew.ui.page.boot.SplashAdActivity"
+   },
+   {
+    "keyword": "发现新版本",
+    "class": "com.sankuai.waimai.business.page.homepage.widget.dialog.UpdateForceInstallDialog",
+    "action": "back"
+   }
+  ]
+ },
+ {
+  "package": "tv.danmaku.bili",
+  "rule": "custom",
+  "custom_rules": [
+   {
+    "class": "tv.danmaku.bili.MainActivityV2"
+   }
+  ]
+ },
+ {
+  "package": "com.jingdong.app.mall",
+  "rule": "custom",
+  "custom_rules": [
+   {
+    "class": "com.jingdong.app.mall.MainFrameActivity"
+   }
+  ]
+ }
 ]

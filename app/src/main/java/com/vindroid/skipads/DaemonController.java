@@ -71,19 +71,53 @@ public final class DaemonController {
         runShell(DaemonCommands.stopArgs());
     }
 
-    /** Creates /sdcard/app_rules.json from the bundled preset when missing. */
+    /** SHA-256 of the preset shipped before the four-app update. */
+    private static final String LEGACY_PRESET_SHA256 = "6f6e39ecd77fe597419b40d032e17098f81c5eeb9d91be9ce171002ac7277ba7";
+
+    /**
+     * Creates /sdcard/app_rules.json from the bundled preset when missing, and
+     * refreshes it when it is still an unedited copy (legacy preset, or the
+     * preset this app wrote last time). User edits are never overwritten.
+     */
     public static void ensureRulesFile(Context context) throws IOException {
         File target = new File(DaemonCommands.RULES_PATH);
+        byte[] bundled = readAll(context.getAssets().open("app_rules.json"));
+        android.content.SharedPreferences sp =
+                context.getSharedPreferences("daemon", Context.MODE_PRIVATE);
         if (target.exists()) {
-            return;
+            String current = sha256(readAll(new java.io.FileInputStream(target)));
+            String lastWritten = sp.getString("preset_sha", LEGACY_PRESET_SHA256);
+            if (!current.equals(lastWritten) && !current.equals(LEGACY_PRESET_SHA256)) {
+                return;
+            }
         }
-        try (InputStream in = context.getAssets().open("app_rules.json");
-             OutputStream out = new java.io.FileOutputStream(target)) {
+        try (OutputStream out = new java.io.FileOutputStream(target)) {
+            out.write(bundled);
+        }
+        sp.edit().putString("preset_sha", sha256(bundled)).apply();
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        try (InputStream is = in; java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream()) {
             byte[] buf = new byte[8192];
             int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
+            while ((n = is.read(buf)) > 0) {
+                bos.write(buf, 0, n);
             }
+            return bos.toByteArray();
+        }
+    }
+
+    private static String sha256(byte[] data) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(data);
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 
