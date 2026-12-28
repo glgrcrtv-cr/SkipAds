@@ -16,6 +16,14 @@ public final class DaemonCommands {
         return new String[]{"sh", "-c", cmd};
     }
 
+    /** Observation-only scan; writes /sdcard/Download/skipads_scan.jsonl. */
+    public static String[] scanArgs(String nativeLibDir, int seconds) {
+        String cmd = "S=; command -v setsid >/dev/null 2>&1 && S=setsid; $S nohup "
+                + nativeLibDir + "/" + BINARY_NAME + " --scan " + seconds + " " + RULES_PATH
+                + " >/dev/null 2>&1 </dev/null &";
+        return new String[]{"sh", "-c", cmd};
+    }
+
     public static String[] stopArgs() {
         return new String[]{"sh", "-c", "pkill -f '[l]ibskipads_daemon'"};
     }

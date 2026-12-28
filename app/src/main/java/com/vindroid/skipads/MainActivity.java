@@ -22,6 +22,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     Button mConfigBtn;
     Button mDaemonStartBtn;
     Button mDaemonStopBtn;
+    Button mDaemonScanBtn;
     TextView mDaemonStatusTextView;
 
     private static final int SHIZUKU_REQUEST_CODE = 4321;
@@ -37,6 +38,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mConfigBtn = findViewById(R.id.btn_config);
         mDaemonStartBtn = findViewById(R.id.btn_daemon_start);
         mDaemonStopBtn = findViewById(R.id.btn_daemon_stop);
+        mDaemonScanBtn = findViewById(R.id.btn_daemon_scan);
+        mDaemonScanBtn.setOnClickListener(this);
         mDaemonStatusTextView = findViewById(R.id.text_daemon_status);
 
         mPermissionBtn.setOnClickListener(this);
@@ -60,6 +63,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             }
         } else if (R.id.btn_daemon_start == v.getId()) {
             startDaemon();
+        } else if (R.id.btn_daemon_scan == v.getId()) {
+            startScan();
         } else if (R.id.btn_daemon_stop == v.getId()) {
             stopDaemon();
         } else if (R.id.btn_config == v.getId()) {
@@ -99,6 +104,26 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             } catch (Throwable e) {
                 Log.e(TAG, "[startDaemon] failed", e);
                 runOnUiThread(() -> mDaemonStatusTextView.setText("Error al iniciar: " + e));
+            }
+        }).start();
+    }
+
+    private void startScan() {
+        new Thread(() -> {
+            try {
+                DaemonController.ensureRulesFile(this);
+                if (!DaemonController.isShizukuReady()) {
+                    runOnUiThread(() -> mDaemonStatusTextView.setText(
+                            "Shizuku no listo: " + DaemonController.diagnose()));
+                    return;
+                }
+                DaemonController.startScan(this, 300);
+                runOnUiThread(() -> mDaemonStatusTextView.setText(
+                        "Escaneo de 5 min iniciado. Usa Facebook, Instagram, YouTube y Discover con normalidad. "
+                                + "Resultado: /sdcard/Download/skipads_scan.jsonl"));
+            } catch (Throwable e) {
+                Log.e(TAG, "[startScan] failed", e);
+                runOnUiThread(() -> mDaemonStatusTextView.setText("Error al escanear: " + e));
             }
         }).start();
     }

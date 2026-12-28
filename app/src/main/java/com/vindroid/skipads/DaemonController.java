@@ -67,6 +67,11 @@ public final class DaemonController {
         runShell(DaemonCommands.startArgs(nativeDir));
     }
 
+    public static void startScan(Context context, int seconds) throws Exception {
+        ensureRulesFile(context);
+        runShell(DaemonCommands.scanArgs(context.getApplicationInfo().nativeLibraryDir, seconds));
+    }
+
     /** Pid and log tail of the daemon, read through Shizuku. */
     public static String status() throws Exception {
         return runShell(DaemonCommands.statusArgs()).trim();

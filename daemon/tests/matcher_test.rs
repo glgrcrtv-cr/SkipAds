@@ -95,3 +95,17 @@ fn regla_default_coincide_con_跳过() {
     let nodes = vec![node("跳过", "", "", true, OK_BOUNDS)];
     assert_eq!(decide(&rules, "", &nodes), Decision::Tap { x: 200, y: 300 });
 }
+
+#[test]
+fn texto_hijo_no_clicable_dentro_de_boton_clicable_genera_tap_en_el_hijo() {
+    let parent = node("", "", "", true, Some(Rect { left: 0, top: 100, right: 400, bottom: 300 }));
+    let child = node("Omitir", "", "", false, Some(Rect { left: 100, top: 150, right: 200, bottom: 250 }));
+    assert_eq!(decide(&omitir_rules(), "", &[parent, child]), Decision::Tap { x: 150, y: 200 });
+}
+
+#[test]
+fn texto_no_clicable_fuera_de_todo_clicable_no_genera_tap() {
+    let other = node("", "", "", true, Some(Rect { left: 500, top: 500, right: 600, bottom: 600 }));
+    let child = node("Omitir", "", "", false, OK_BOUNDS);
+    assert_eq!(decide(&omitir_rules(), "", &[other, child]), Decision::None);
+}

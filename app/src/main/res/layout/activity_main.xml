@@ -26,6 +26,12 @@
         android:text="Iniciar daemon (Shizuku)" />
 
     <Button
+        android:id="@+id/btn_daemon_scan"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Escanear anuncios (5 min)" />
+
+    <Button
         android:id="@+id/btn_daemon_stop"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

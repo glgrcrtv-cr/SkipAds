@@ -21,4 +21,10 @@ public class DaemonCommandsTest {
         String[] args = DaemonCommands.stopArgs();
         assertTrue(args[2].equals("pkill -f '[l]ibskipads_daemon'"));
     }
+
+    @Test
+    public void scan_pasa_los_segundos_y_las_reglas() {
+        String[] args = DaemonCommands.scanArgs("/lib", 300);
+        assertTrue(args[2].contains("/lib/libskipads_daemon.so --scan 300 /sdcard/app_rules.json"));
+    }
 }
