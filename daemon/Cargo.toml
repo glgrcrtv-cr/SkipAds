@@ -1,0 +1,18 @@
+[package]
+name = "skipads-daemon"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "skipads_daemon"
+path = "src/lib.rs"
+
+[[bin]]
+name = "skipads-daemon"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+regex = "1"
+quick-xml = "0.36"
+thiserror = "1"
